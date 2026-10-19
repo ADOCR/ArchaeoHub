@@ -34,7 +34,8 @@ def registry_snapshot():
 def install(exe,directory):
     # NSIS /D consume el resto de la línea de comandos; no interviene un intérprete de comandos.
     command=subprocess.list2cmdline([str(exe),'/TEST','/S','/ACCEPTTHIRDPARTY=1'])+' /D='+str(directory)
-    return subprocess.run(command,timeout=90).returncode
+    # Los componentes GPU grandes pueden tardar más al leerse por primera vez desde un HDD.
+    return subprocess.run(command,timeout=300).returncode
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)

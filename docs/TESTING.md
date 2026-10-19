@@ -87,3 +87,11 @@ aceptación en directorios aislados de instalación, actualización, bloqueo de
 binarios y desinstalación; los informes y comandos exactos se conservan fuera
 del repositorio público. La entrega anterior 0.5.4 conservó sus 647 archivos y el
 instalador originales, comprobados por hash.
+
+La entrega Windows 0.6.0 pasó instalación, reinstalación y desinstalación reales
+en modo TEST con 772 archivos verificados, y actualización 0.5.4→0.6.0. Se
+conservaron preferencias, configuración de herramientas, favoritos, proyecto y
+archivos del usuario; el registro del usuario permaneció sin cambios. El primer
+intento de instalar la versión anterior excedió el límite de 90 segundos del
+ensayo. La repetición con un límite de 300 segundos completó el recorrido; ese
+margen queda en el helper de aceptación para cargas grandes desde HDD.
