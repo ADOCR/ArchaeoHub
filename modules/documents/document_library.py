@@ -16,7 +16,7 @@ from document_worker import extract
 
 MAX_FILES = 1000
 MAX_TOTAL_TEXT = 8000000
-SUPPORTED = {".pdf", ".md", ".markdown", ".docx"}
+SUPPORTED = {".pdf", ".md", ".markdown", ".docx", ".doc"}
 STOP = set("""a al algo alguna algunas alguno algunos alla alli ambos ante antes aquel aquella aquellas aquellos aqui asi aun aunque bajo bien cada casi como con contra cual cuales cuando de del dentro desde donde dos durante e el ella ellas ello ellos en entre era eran es esa esas ese esos esta estaba estaban estamos estan estar estas este esto estos fue fueron ha haber habia hacia han hasta hay la las le les lo los mas me mi mientras mismo mucha muchas mucho muchos muy ni no nos nuestra nuestro nuevas nuevos o otra otras otro otros para parte pero poco por porque primera primero puede pueden que quien quienes se sea segun ser si sido sin sobre son su sus tal tambien tanto te tener tiene tienen toda todas todo todos tras tres tu un una unas uno unos usar va vez ya y yo the a an and are as at be been being by can could did do does each for from had has have how if in into is it its may more most new no not of on one only or other our out same should so some such than that their them then there these they this those through to two under up use used using very was we were what when where which while who will with would you your texto pagina paginas parrafo documento documentos archivo archivos nombre titulo title source tags campo original informacion informe ejemplo general presente trabajo datos resultados figura tabla chapter page pages document documents file files name text paragraph section http https www md pdf docx""".split())
 
 
@@ -112,20 +112,27 @@ def shared_topics(items):
 
 
 def analyze(request, progress=lambda **_: None):
+    from document_ocr import reading_options
+    options=reading_options(request.get("reading"))
+    cancel=Path(request["cancelFile"]) if request.get("cancelFile") else None
+    def cancelled():return bool(cancel and cancel.exists())
     formats=None
     if "formats" in request:
         formats=request["formats"]
         if not isinstance(formats,list) or not formats or not all(isinstance(f,str) and f in SUPPORTED for f in formats):
             raise ValueError("La selección de formatos no es compatible.")
     files, roots = collect(request.get("paths"),formats)
-    if not files: raise ValueError("No se encontraron PDF, Markdown o DOCX en las carpetas seleccionadas.")
+    if not files: raise ValueError("No se encontraron PDF, Markdown o Word en las carpetas seleccionadas.")
     items, rows, characters = [], [], 0
     plan_path = Path(request["planFile"]).absolute()
     for index, path in enumerate(files):
+        if cancelled():raise InterruptedError("Lectura cancelada. Se conservaron los originales.")
         progress(progress=(index/max(1, len(files)))*.9, message=f"Leyendo {index+1} de {len(files)}: {path.name}")
         row = {"name": path.name, "path": str(path), "status": "error", "message": "", "characters": 0}
         try:
-            before = path.stat(); source_hash = digest(path); doc = extract(path, max_characters=2000000)
+            def update(**values):
+                progress(progress=((index+values.get("progress",0))/len(files))*.9,message=values.get("message","Leyendo documentos…"))
+            before = path.stat(); source_hash = digest(path); doc = extract(path, max_characters=2000000,options=options,progress=update,cancelled=cancelled)
             if digest(path) != source_hash or path.stat().st_mtime_ns != before.st_mtime_ns:
                 raise ValueError("El archivo cambió mientras se leía. Repite el análisis.")
             if characters+doc["characters"] > MAX_TOTAL_TEXT:
@@ -135,6 +142,8 @@ def analyze(request, progress=lambda **_: None):
                     "note": f"Documentos/{safe_name(path.stem)}--{item_id}"}
             items.append(item); characters += doc["characters"]
             row.update(id=item_id, status="ready", characters=doc["characters"], message=" · ".join(doc["warnings"][:3])+(f" · {len(doc['warnings'])} avisos en total" if len(doc["warnings"])>3 else ""))
+        except InterruptedError:
+            raise
         except Exception as error:
             row["message"] = str(error)
             if "OCR" in str(error): row["status"] = "needs-ocr"
@@ -144,6 +153,7 @@ def analyze(request, progress=lambda **_: None):
             "createdAtUtc": datetime.now(timezone.utc).isoformat(), "topicMethod": "shared-normalized-vocabulary-v1",
             "purpose":"conversion" if request.get("conversionOnly") else "library"}
     data = json.dumps(plan, ensure_ascii=False).encode()
+    if cancelled():raise InterruptedError("Lectura cancelada. No se publicó un plan incompleto.")
     if len(data) > 64*1024*1024: raise ValueError("El plan excede el tamaño admitido. Divide el lote.")
     if not plan_path.parent.is_dir() or reparse(plan_path.parent): raise ValueError("No está disponible la caché del lote.")
     with plan_path.open("xb") as stream: stream.write(data)
@@ -242,9 +252,13 @@ def export(request, progress=lambda **_: None):
             if item["format"] in (".md", ".markdown"):
                 content, link_warnings = rewrite_links(item["blocks"][0]["text"], item, items, target_prefix); warnings += link_warnings
             else:
+                from document_notes import quoted
                 properties = {"archaeohub_id": item["id"], "title": item["title"], "source": Path(item["path"]).as_uri(), "source_sha256": item["sha256"]}
                 content = "---\n"+"\n".join(key+": "+json.dumps(value, ensure_ascii=False) for key, value in properties.items())+"\n---\n\n# "+label(item["title"])+"\n\n"
-                content += "\n\n".join("## "+block["locator"]+"\n\n"+block["text"].replace("<", "&lt;").replace(">", "&gt;") for block in item["blocks"])
+                def render_block(block):
+                    provenance=(f"*Reconocido por OCR · {block.get('language','')} · confianza del motor: {block.get('confidence',0)}/100. Revisar con el original.*\n\n" if block.get("method")=="ocr" else "")
+                    return "## "+block["locator"]+"\n\n"+provenance+quoted(block["text"])
+                content += "\n\n".join(render_block(block) for block in item["blocks"])
             content += "\n\n---\n## ArchaeoHub · "+("procedencia" if plan.get("purpose")=="conversion" else "procedencia y conexiones")+"\n\n"
             content += "[Abrir documento original]("+Path(item["path"]).as_uri()+")\n\nSHA-256: `"+item["sha256"]+"`\n"
             if research:
@@ -254,7 +268,7 @@ def export(request, progress=lambda **_: None):
                 content += "\n".join("- [["+target_prefix+topic["note"]+"|"+topic["name"]+"]]" for topic in links[item["id"]])+"\n"
             if warnings: content += "\n### Avisos de conversión\n\n"+"\n".join("- "+str(warning).replace("\n", " ") for warning in warnings)+"\n"
             (staging/(item["note"]+".md")).write_text(content, encoding="utf-8")
-            converted.append({key: item[key] for key in ("id", "name", "path", "sha256", "note", "characters")}|{"warnings": warnings})
+            converted.append({key: item[key] for key in ("id", "name", "path", "sha256", "note", "characters")}|{"warnings": warnings,"ocrPages":item.get("ocrPages",[]),"readingMethods":sorted({b.get("method","text") for b in item["blocks"]})})
         lookup = {i["id"]: i for i in items}
         for topic in topics:
             cancelled()

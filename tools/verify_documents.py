@@ -30,6 +30,6 @@ assert "D1" in summary and "D2" in summary and "D3" in summary and data["files"]
 assert "dataci" in summary.lower() or "dating" in summary.lower(),summary
 assert output.read_text(encoding="utf-8")==summary
 assert hashes=={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
-report={"ok":True,"model":data["model"],"seconds":round(time.monotonic()-start,2),"syntheticOnly":True,"formats":["md","docx","pdf"],"originalsUnchanged":True,"exportMatches":True,"sourceReferences":True,"keyNumbersPreserved":True,"localOnly":True,"hostSha256":hashlib.sha256(exe.read_bytes()).hexdigest(),"summary":summary,"limits":"A synthetic acceptance sample; no guarantee of accuracy for arbitrary documents; OCR not implemented."}
+report={"ok":True,"model":data["model"],"seconds":round(time.monotonic()-start,2),"syntheticOnly":True,"formats":["md","docx","pdf"],"originalsUnchanged":True,"exportMatches":True,"sourceReferences":True,"keyNumbersPreserved":True,"localOnly":True,"hostSha256":hashlib.sha256(exe.read_bytes()).hexdigest(),"summary":summary,"limits":"A synthetic acceptance sample; no guarantee of accuracy for arbitrary documents; OCR is covered separately by the document reading and PDF acceptance tests."}
 (root/"documents-validation.json").write_text(json.dumps(report,indent=2,ensure_ascii=False),encoding="utf-8")
 print(json.dumps(report,ensure_ascii=False),flush=True)

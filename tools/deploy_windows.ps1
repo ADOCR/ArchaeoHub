@@ -66,19 +66,25 @@ QmlImports=qml
 & $PythonExe (Join-Path $PSScriptRoot 'copy_pe_dependencies.py') $StagingDirectory (Join-Path $QtRoot 'bin') $qtToolBin $config.projBinPath --exclude-tree modules
 if($LASTEXITCODE -ne 0){throw 'Dependency resolution failed.'}
 $docsTarget=Join-Path $StagingDirectory 'docs';New-Item -ItemType Directory -Path $docsTarget -Force | Out-Null
-foreach($name in @('README.md','ARCHITECTURE.md','MODULES.md','BUILDING.md','DESIGN.md')){
+foreach($name in @('README.md','ARCHITECTURE.md','MODULES.md','BUILDING.md','DESIGN.md','LICENSE','CONTRIBUTING.md','SECURITY.md')){
     Copy-Item -LiteralPath (Join-Path $hubRoot $name) -Destination $StagingDirectory -Force
     $oldCopy=Join-Path $docsTarget $name
     if(Test-Path -LiteralPath $oldCopy -PathType Leaf){Remove-Item -LiteralPath $oldCopy}
 }
-foreach($name in @('MIGRATION_PLAN.md','AUDIT.md','DATABASE.md','COORDINATE_MODULE_PLAN.md','CRS_REVIEW.md','SOURCES.md','VALIDATION.md','CATALOG_PARITY_REVIEW.md','INVENTORY.md','DOCUMENT_LIBRARY.md')){
+foreach($name in @('MIGRATION_PLAN.md','AUDIT.md','DATABASE.md','COORDINATE_MODULE_PLAN.md','CRS_REVIEW.md','SOURCES.md','VALIDATION.md','CATALOG_PARITY_REVIEW.md','INVENTORY.md','DOCUMENT_LIBRARY.md','PDF_WORKBENCH.md','TESTING.md','PUBLISHING.md')){
     $source=Join-Path (Join-Path $hubRoot 'docs') $name
     if(Test-Path -LiteralPath $source){Copy-Item -LiteralPath $source -Destination $docsTarget -Force}
 }
 $engineeringTarget=Join-Path $docsTarget 'engineering'
 New-Item -ItemType Directory -Path (Join-Path $engineeringTarget 'references') -Force | Out-Null
-Copy-Item -LiteralPath (Join-Path $hubRoot 'docs\engineering\SKILL.md') -Destination $engineeringTarget -Force
-Copy-Item -LiteralPath (Join-Path $hubRoot 'docs\engineering\references\VERIFICATION.md') -Destination (Join-Path $engineeringTarget 'references') -Force
+$engineeringSource=Join-Path $hubRoot 'docs\engineering\SKILL.md'
+if(Test-Path -LiteralPath $engineeringSource){Copy-Item -LiteralPath $engineeringSource -Destination $engineeringTarget -Force}
+$verificationSource=Join-Path $hubRoot 'docs\engineering\references\VERIFICATION.md'
+if(Test-Path -LiteralPath $verificationSource){Copy-Item -LiteralPath $verificationSource -Destination (Join-Path $engineeringTarget 'references') -Force}
 Copy-Item -LiteralPath (Join-Path $hubRoot 'THIRD_PARTY.md') -Destination $StagingDirectory -Force
-$licenseSource=Join-Path $hubRoot 'resources\licenses';if(Test-Path -LiteralPath $licenseSource){Copy-Item -LiteralPath $licenseSource -Destination (Join-Path $StagingDirectory 'licenses') -Recurse -Force}
+$licenseSource=Join-Path $hubRoot 'resources\licenses'
+if(Test-Path -LiteralPath $licenseSource){
+    $licenseTarget=Join-Path $StagingDirectory 'licenses';New-Item -ItemType Directory -Path $licenseTarget -Force | Out-Null
+    Get-ChildItem -LiteralPath $licenseSource | ForEach-Object {Copy-Item -LiteralPath $_.FullName -Destination $licenseTarget -Recurse -Force}
+}
 Write-Output "Staged Hub: $StagingDirectory"

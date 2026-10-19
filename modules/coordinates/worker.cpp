@@ -25,7 +25,7 @@ QString string(const char *s){return s?QString::fromUtf8(s):QString();}
 void publish(const QJsonObject &o){const auto bytes=QJsonDocument(o).toJson(QJsonDocument::Compact);fwrite(bytes.constData(),1,size_t(bytes.size()),stdout);fputc('\n',stdout);fflush(stdout);}
 struct Failure : std::runtime_error {QString code;explicit Failure(QString c):std::runtime_error(c.toStdString()),code(std::move(c)){} };
 struct Api {
-#define API(f) decltype(&f) f=nullptr;
+#define API(f) decltype(&::f) f=nullptr;
     API(proj_context_create) API(proj_context_destroy) API(proj_context_set_search_paths)
     API(proj_context_set_enable_network) API(proj_context_get_database_metadata) API(proj_context_errno)
     API(proj_context_errno_string) API(proj_log_func) API(proj_info) API(proj_create) API(proj_destroy)

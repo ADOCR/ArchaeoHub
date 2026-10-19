@@ -18,6 +18,7 @@ ColumnLayout {
         TabButton { text: qsTr("Resumir documentos") }
         TabButton { text: qsTr("Biblioteca y Obsidian") }
         TabButton { text: qsTr("Convertir a Markdown") }
+        TabButton { text: qsTr("Herramientas PDF") }
     }
-    Loader { Layout.fillWidth: true; Layout.fillHeight: true; source: modes.currentIndex===2?"DocumentConversionPage.qml":modes.currentIndex===1?"DocumentLibraryPage.qml":"DocumentSummaryPage.qml" }
+    Loader { Layout.fillWidth: true; Layout.fillHeight: true; source: modes.currentIndex===3?"PdfPage.qml":modes.currentIndex===2?"DocumentConversionPage.qml":modes.currentIndex===1?"DocumentLibraryPage.qml":"DocumentSummaryPage.qml" }
 }

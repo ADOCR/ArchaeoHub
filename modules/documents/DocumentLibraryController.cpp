@@ -44,6 +44,8 @@ DocumentLibraryController::~DocumentLibraryController(){
 }
 QVariantList DocumentLibraryController::inputs() const{QVariantList values;for(const auto &path:m_inputs)values<<QVariantMap{{"name",QFileInfo(path).fileName()},{"path",path},{"directory",QFileInfo(path).isDir()}};return values;}
 void DocumentLibraryController::invalidate(){m_rows.clear();m_topics.clear();m_planDigest.clear();m_analysis={};m_planPath.clear();m_ready=0;m_failed=0;m_error=false;m_progress=0;}
+void DocumentLibraryController::setOcrMode(const QString &value){if(!m_busy&&value!=m_ocrMode&&QStringList{"auto","off","force"}.contains(value)){m_ocrMode=value;invalidate();emit changed();}}
+void DocumentLibraryController::setOcrLanguage(const QString &value){if(!m_busy&&value!=m_ocrLanguage&&QStringList{"spa+eng","spa","eng"}.contains(value)){m_ocrLanguage=value;invalidate();emit changed();}}
 void DocumentLibraryController::addInputs(const QVariantList &urls){if(m_busy)return;bool added=false;for(const auto &value:urls){const auto url=value.toUrl();if(!url.isLocalFile())continue;const QFileInfo info(url.toLocalFile());const auto path=info.canonicalFilePath();if(info.exists()&&!info.isSymLink()&&!path.isEmpty()&&!m_inputs.contains(path)&&m_inputs.size()<1000){m_inputs<<path;added=true;}}if(added)invalidate();emit changed();}
 void DocumentLibraryController::removeInput(int index){if(!m_busy&&index>=0&&index<m_inputs.size()){m_inputs.removeAt(index);invalidate();emit changed();}}
 void DocumentLibraryController::analyze(){
@@ -51,8 +53,9 @@ void DocumentLibraryController::analyze(){
     invalidate();const auto cacheRoot=QDir(m_profile).filePath("cache/document-library");QDir().mkpath(cacheRoot);m_cache=std::make_unique<QTemporaryDir>(QDir(cacheRoot).filePath("batch-XXXXXX"));
     if(!m_cache->isValid()){m_message=tr("No se pudo crear la caché del lote. Revisa espacio y permisos.");m_error=true;emit changed();return;}
     QJsonArray paths;for(const auto &path:m_inputs)paths<<path;
-    m_planPath=QDir(m_cache->path()).filePath("plan.json");QJsonObject request{{"paths",paths},{"planFile",m_planPath}};
-    if(m_conversionOnly){request["formats"]=QJsonArray{".pdf",".docx"};request["topicCandidates"]=false;request["conversionOnly"]=true;}
+    const auto cancelPath=QDir(m_cache->path()).filePath("cancel");
+    m_planPath=QDir(m_cache->path()).filePath("plan.json");QJsonObject request{{"paths",paths},{"planFile",m_planPath},{"cancelFile",cancelPath},{"reading",QJsonObject{{"ocrMode",m_ocrMode},{"ocrLanguage",m_ocrLanguage}}}};
+    if(m_conversionOnly){request["formats"]=QJsonArray{".pdf",".docx",".doc"};request["topicCandidates"]=false;request["conversionOnly"]=true;}
     start("library.analyze",request);
 }
 void DocumentLibraryController::enrich(const QString &model){
@@ -84,12 +87,12 @@ void DocumentLibraryController::receive(){
     m_buffer+=m_process.readAllStandardOutput();if(m_buffer.size()>16*1024*1024){m_process.kill();finish(false,tr("El lote supera el tamaño de respuesta admitido. Divide la selección."));return;}
     while(m_buffer.contains('\n')){const auto end=m_buffer.indexOf('\n');const auto line=m_buffer.left(end);m_buffer.remove(0,end+1);QJsonParseError error;const auto value=QJsonDocument::fromJson(line,&error).object();
         if(error.error!=QJsonParseError::NoError){m_process.kill();finish(false,tr("El lector devolvió una respuesta no compatible."));return;}
-        if(value["type"]=="progress"){m_progress=qBound(0.0,value["progress"].toDouble(),1.0);m_message=value["message"].toString();if(m_operation=="library.enrich")m_deadline.start(600000);m_tasks.externalProgress(m_task,m_progress);emit changed();}
+        if(value["type"]=="progress"){m_progress=qBound(0.0,value["progress"].toDouble(),1.0);m_message=value["message"].toString();if(m_operation=="library.enrich"||m_operation=="library.analyze")m_deadline.start(m_operation=="library.enrich"?600000:120000);m_tasks.externalProgress(m_task,m_progress);emit changed();}
         else m_reply=value;
     }
 }
 void DocumentLibraryController::finish(bool ok,const QString &message){if(!m_busy)return;m_deadline.stop();m_busy=false;m_error=!ok;m_message=message;if(ok)m_progress=1;const auto task=m_task;m_task.clear();if(!task.isEmpty())m_tasks.endExternal(task,ok?"succeeded":m_cancelled?"cancelled":"failed",m_operation=="library.export"&&ok?m_resultFolder:QString(),ok?QString():message);emit changed();emit completed(ok);}
-void DocumentLibraryController::cancel(){if(!m_busy)return;m_cancelled=true;if((m_operation=="library.export"||m_operation=="library.enrich")&&m_cache){QFile flag(QDir(m_cache->path()).filePath("cancel"));if(flag.open(QIODevice::WriteOnly)){flag.write("cancel");flag.close();m_message=tr("Cancelando sin publicar un lote incompleto…");if(m_operation=="library.enrich"){const auto task=m_task;QTimer::singleShot(2000,this,[this,task]{if(m_busy&&m_task==task)m_process.kill();});}}else m_message=tr("No se pudo solicitar la cancelación. Espera a que termine para conservar el lote.");emit changed();}else m_process.kill();}
+void DocumentLibraryController::cancel(){if(!m_busy)return;m_cancelled=true;if(m_cache){QFile flag(QDir(m_cache->path()).filePath("cancel"));if(flag.open(QIODevice::WriteOnly)){flag.write("cancel");flag.close();m_message=tr("Cancelando sin publicar un lote incompleto…");if(m_operation!="library.export"){const auto task=m_task;QTimer::singleShot(2000,this,[this,task]{if(m_busy&&m_task==task)m_process.kill();});}}else m_message=tr("No se pudo solicitar la cancelación. Espera a que termine para conservar el lote.");emit changed();}else m_process.kill();}
 
 QString DocumentLibraryController::preview(const QString &kind,int index) const{
     if(!hasAnalysis())return tr("Prepara las fichas con el modelo local para revisar resúmenes y citas.");

@@ -15,7 +15,7 @@ namespace workbench::documents {
 DocumentController::DocumentController(TaskManager &tasks,const QString &directory,QObject *parent,quint16 localPort)
     :QObject(parent),m_tasks(tasks),m_preferences(QDir(directory).filePath("document-preferences.ini"),QSettings::IniFormat),m_port(localPort){
     m_network.setProxy(QNetworkProxy::NoProxy);
-    connect(&m_process,&QProcess::readyReadStandardOutput,this,[this]{m_buffer+=m_process.readAllStandardOutput();if(m_buffer.size()>32*1024*1024){m_process.kill();finish(false,tr("El texto extraído excede el límite permitido."));}});
+    connect(&m_process,&QProcess::readyReadStandardOutput,this,&DocumentController::receive);
     connect(&m_process,&QProcess::readyReadStandardError,this,[this]{m_process.readAllStandardError();});
     connect(&m_process,qOverload<int,QProcess::ExitStatus>(&QProcess::finished),this,&DocumentController::extracted);
     connect(&m_process,&QProcess::errorOccurred,this,[this](QProcess::ProcessError e){if(e==QProcess::FailedToStart)finish(false,tr("Falta el lector de documentos incluido. Revisa la instalación."));});
@@ -27,6 +27,8 @@ DocumentController::DocumentController(TaskManager &tasks,const QString &directo
 DocumentController::~DocumentController(){if(m_reply){m_reply->disconnect(this);m_reply->abort();}m_process.disconnect(this);if(m_process.state()!=QProcess::NotRunning){m_process.kill();m_process.waitForFinished(500);}if(!m_task.isEmpty())m_tasks.endExternal(m_task,"interrupted");}
 QVariantList DocumentController::files() const{QVariantList result;for(const auto &path:m_paths)result<<QVariantMap{{"name",QFileInfo(path).fileName()},{"path",path}};return result;}
 void DocumentController::setModel(const QString &value){if(!m_busy&&m_models.contains(value)){m_preferences.setValue("model",value);emit changed();}}
+void DocumentController::setOcrMode(const QString &value){if(!m_busy&&QStringList{"auto","off","force"}.contains(value)){m_preferences.setValue("reading/ocrMode",value);emit changed();}}
+void DocumentController::setOcrLanguage(const QString &value){if(!m_busy&&QStringList{"spa+eng","spa","eng"}.contains(value)){m_preferences.setValue("reading/ocrLanguage",value);emit changed();}}
 void DocumentController::initialize(){
     if(m_busy||m_reply)return;QNetworkRequest request(QUrl(QString("http://127.0.0.1:%1/api/tags").arg(m_port)));request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::ManualRedirectPolicy);request.setTransferTimeout(10000);m_reply=m_network.get(request);boundLocalReply(m_reply);
     connect(m_reply,&QNetworkReply::finished,this,[this]{const auto reply=m_reply;if(!reply)return;m_reply=nullptr;
@@ -47,7 +49,7 @@ void DocumentController::generate(bool detailed){
     if(m_busy)return;if(m_process.state()!=QProcess::NotRunning){m_message=tr("Espera a que termine de cerrar el lector anterior.");emit changed();return;}if(m_reply){m_message=tr("Espera a que termine la consulta de modelos.");emit changed();return;}
     if(m_paths.isEmpty()||m_paths.size()>16){m_message=tr("Selecciona entre 1 y 16 documentos.");emit changed();return;}
     if(!m_models.contains(model())){m_message=tr("Selecciona un modelo disponible en Ollama local.");emit changed();return;}
-    m_busy=true;m_cancelled=false;m_detailed=detailed;m_progress=0;m_buffer.clear();m_warnings.clear();m_sources.clear();m_message=tr("Leyendo documentos sin modificar los originales…");
+    m_busy=true;m_cancelled=false;m_detailed=detailed;m_progress=0;m_buffer.clear();m_readerReply={};m_readBytes=0;m_warnings.clear();m_sources.clear();m_message=tr("Leyendo documentos sin modificar los originales…");
     m_task=m_tasks.beginExternal(tr("Resumen de documentos"),"documents.summarize",[this]{cancel();});
     // Consulta los metadatos antes de enviar contenido: un servicio local puede actuar como intermediario de modelos remotos.
     QNetworkRequest request(QUrl(QString("http://127.0.0.1:%1/api/show").arg(m_port)));
@@ -71,11 +73,22 @@ void DocumentController::readDocuments(){
 #endif
     auto environment=QProcessEnvironment::systemEnvironment();environment.remove("PYTHONHOME");environment.remove("PYTHONPATH");environment.insert("PYTHONNOUSERSITE","1");m_process.setProcessEnvironment(environment);m_process.setProgram(program);m_process.setArguments({});m_process.start();
     QJsonArray paths;for(const auto &path:m_paths)paths<<path;
-    m_process.write(QJsonDocument(QJsonObject{{"schemaVersion",1},{"paths",paths}}).toJson(QJsonDocument::Compact));m_process.closeWriteChannel();m_deadline.start(120000);emit changed();
+    m_process.write(QJsonDocument(QJsonObject{{"schemaVersion",1},{"paths",paths},{"reportProgress",true},{"reading",QJsonObject{{"ocrMode",ocrMode()},{"ocrLanguage",ocrLanguage()}}}}).toJson(QJsonDocument::Compact));m_process.closeWriteChannel();m_deadline.start(120000);emit changed();
+}
+void DocumentController::receive(){
+    const auto bytes=m_process.readAllStandardOutput();if(!m_busy)return;m_readBytes+=bytes.size();m_buffer+=bytes;
+    if(m_readBytes>32*1024*1024){m_process.kill();finish(false,tr("El texto extraído excede el límite permitido."));return;}
+    while(m_buffer.contains('\n')){
+        const auto end=m_buffer.indexOf('\n');const auto line=m_buffer.left(end);m_buffer.remove(0,end+1);QJsonParseError error;
+        const auto object=QJsonDocument::fromJson(line,&error).object();
+        if(error.error!=QJsonParseError::NoError){m_process.kill();finish(false,tr("El lector devolvió una respuesta no compatible."));return;}
+        if(object["type"]=="progress"){
+            m_progress=qMax(m_progress,.1*qBound(0.0,object["progress"].toDouble(),1.0));m_message=object["message"].toString();m_deadline.start(120000);m_tasks.externalProgress(m_task,m_progress);emit changed();
+        }else m_readerReply=object;
+    }
 }
 void DocumentController::extracted(int code,QProcess::ExitStatus status){
-    if(!m_busy)return;m_deadline.stop();m_buffer+=m_process.readAllStandardOutput();
-    const auto data=QJsonDocument::fromJson(m_buffer).object();m_buffer.clear();
+    receive();if(!m_busy)return;m_deadline.stop();const auto data=m_readerReply;m_buffer.clear();
     if(code!=0||status!=QProcess::NormalExit||!data["ok"].toBool()){finish(false,m_cancelled?tr("Resumen cancelado; se conserva el resultado anterior."):data["error"].toString(tr("No se pudo leer el documento.")));return;}
     m_documents=data["documents"].toArray();QStringList blocks;int index=0;
     for(const auto &document:m_documents){const auto doc=document.toObject();const auto id=QString("D%1").arg(++index);m_sources<<id+": "+doc["name"].toString();

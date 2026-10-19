@@ -23,7 +23,8 @@ ColumnLayout {
         ActionButton { text: qsTr("Generar resumen"); symbol: "arrow"; variant: "primary"; enabled: !documents.busy&&!documentLibrary.busy&&documents.files.length>0&&documents.models.length>0; onClicked: documents.generate(detailed.checked) }
         ActionButton { text: qsTr("Cancelar"); visible: documents.busy; onClicked: documents.cancel() }
     }
-    Label { text: qsTr("Se utiliza Ollama en este equipo, sin enviar documentos a servicios externos. Admite .pdf con texto, .md y .docx; no ejecuta macros ni calcula fórmulas. Los PDF escaneados necesitan OCR."); color: Theme.muted; font.pixelSize: Theme.caption; wrapMode: Text.Wrap; Layout.fillWidth: true }
+    DocumentReadingOptions { Layout.fillWidth: true; controller: documents }
+    Label { text: qsTr("Se utiliza Ollama en este equipo, sin enviar documentos a servicios externos. Admite PDF, Markdown y Word .docx/.doc (97–2003). El OCR es local: revisa nombres, cifras y tablas; no ejecuta macros."); color: Theme.muted; font.pixelSize: Theme.caption; wrapMode: Text.Wrap; Layout.fillWidth: true }
     Label { text: qsTr("Libros largos: se resumen por secciones y después se consolidan. Hasta 2 millones de caracteres por documento y 4 millones por lote; puede tardar varios minutos. Puedes cancelar sin perder el resumen anterior."); color: Theme.muted; font.pixelSize: Theme.caption; wrapMode: Text.Wrap; Layout.fillWidth: true }
     ListView { Layout.fillWidth: true; Layout.preferredHeight: Math.min(150,Math.max(56,count*44)); clip: true; model: documents.files; ScrollBar.vertical: ScrollBar {}
         delegate: ItemDelegate { required property var modelData; required property int index; width: ListView.view.width; height: 44
@@ -34,11 +35,11 @@ ColumnLayout {
     }
     ProgressBar { visible: documents.busy; Layout.fillWidth: true; value: documents.progress; indeterminate: value===0; Layout.preferredHeight: 4 }
     Label { text: documents.message; textFormat: Text.PlainText; color: Theme.body; font.pixelSize: Theme.caption; wrapMode: Text.Wrap; Layout.fillWidth: true }
-    Label { visible: documents.warnings.length>0; text: qsTr("Lectura parcial: %1").arg(documents.warnings.join(" · ")); textFormat: Text.PlainText; color: Theme.warning; font.pixelSize: Theme.caption; wrapMode: Text.Wrap; Layout.fillWidth: true; maximumLineCount: 3; elide: Text.ElideRight }
+    Label { visible: documents.warnings.length>0; text: qsTr("Avisos de lectura: %1").arg(documents.warnings.join(" · ")); textFormat: Text.PlainText; color: Theme.warning; font.pixelSize: Theme.caption; wrapMode: Text.Wrap; Layout.fillWidth: true; maximumLineCount: 3; elide: Text.ElideRight }
     ScrollView { Layout.fillWidth: true; Layout.fillHeight: true; clip: true
         TextArea { text: documents.summary; readOnly: true; selectByMouse: true; textFormat: TextEdit.PlainText; wrapMode: TextEdit.Wrap; color: Theme.body; placeholderTextColor: Theme.muted; font.pixelSize: Theme.bodySize; placeholderText: qsTr("El resumen aparecerá aquí. El contenido generado debe revisarse con los documentos de origen."); Accessible.name: qsTr("Resumen de documentos generado"); background: Rectangle { color: Theme.content; radius: Theme.radiusSmall; border.color: Theme.line } }
     }
-    FileDialog { id: inputFiles; title: qsTr("Añadir documentos para resumir"); fileMode: FileDialog.OpenFiles; nameFilters: [qsTr("Documentos (*.pdf *.md *.markdown *.docx)")]; onAccepted: documents.addFiles(selectedFiles) }
+    FileDialog { id: inputFiles; title: qsTr("Añadir documentos para resumir"); fileMode: FileDialog.OpenFiles; nameFilters: [qsTr("Documentos (*.pdf *.md *.markdown *.docx *.doc)")]; onAccepted: documents.addFiles(selectedFiles) }
     Shortcut { sequence: Qt.platform.os==="osx"?"Meta+O":"Ctrl+O"; enabled: !documents.busy; onActivated: inputFiles.open() }
     FileDialog { id: exportFile; title: qsTr("Exportar resumen local"); fileMode: FileDialog.SaveFile; nameFilters: [qsTr("Markdown (*.md)"),qsTr("Texto (*.txt)")]; defaultSuffix: selectedNameFilter.index===1?"txt":"md"; onAccepted: documents.exportSummary(selectedFile) }
 }

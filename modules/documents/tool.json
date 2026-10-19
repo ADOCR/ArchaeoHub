@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
   "id": "workbench.document-summary",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "name": {
     "es": "Gestión documental",
     "en": "Document management"
   },
   "description": {
-    "es": "Convierte lotes a Markdown, crea redes para Obsidian y resume con tu modelo local."
+    "es": "Resume y convierte documentos con OCR local. Trabaja PDF versionados, copias conservadas e historial verificable."
   },
   "runtime": "native",
   "entrypoint": {
@@ -22,12 +22,19 @@
     "summarize",
     "export",
     "batch-convert",
-    "knowledge-links"
+    "knowledge-links",
+    "pdf-workbench",
+    "ocr",
+    "local-consent"
   ],
   "supportedFileTypes": [
     ".pdf",
     ".md",
-    ".docx"
+    ".docx",
+    ".doc",
+    ".odt",
+    ".xlsx",
+    ".pptx"
   ],
   "author": "ADOCR",
   "privacy": {

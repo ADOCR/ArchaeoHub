@@ -42,7 +42,7 @@ if args.reading_preview:
     reading=root/'reading.json';reading.write_text(json.dumps({'paths':[str(theory)],'research':True,'model':'qwen3:8b'}),encoding='utf-8')
     ui['reading-preview']=run('reading-preview',['--smoke-test','--route','tool/workbench.document-summary','--library-ui-request',str(reading),'--theme','dark','--width','1280','--height','820','--screenshot',str(root/'reading-preview.png')],900)
     assert not ui['reading-preview']['qmlWarnings']
-report={'ok':True,'syntheticOnly':True,'conversionFiles':2,'ocrPending':1,'markdownIgnoredAndPreserved':True,
+report={'ok':True,'syntheticOnly':True,'conversionFiles':2,'noRecognizableText':1,'markdownIgnoredAndPreserved':True,
         'researchNotGeneratedByConverter':True,'originalsUnchanged':True,'uiScenarios':len(ui),'ui':ui,
         'readingPreview':args.reading_preview,'hostSha256':sha(exe),'workerSha256':sha(args.payload/'modules/documents/engine/DocumentWorker.exe')}
 (root/'document-workspaces-validation.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')

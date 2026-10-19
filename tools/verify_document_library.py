@@ -52,6 +52,6 @@ for path,expected in manifest["files"].items():
         assert (Path(manifest["linkRoot"])/(target+".md")).is_file(),(path,target);edges+=1
 assert edges>343 and any(t["name"]=="ceramica" for t in manifest["topics"])
 assert not (folder/".obsidian").exists() and not list(folder.rglob("*.pdf")) and not list(folder.rglob("*.docx"))
-report={"ok":True,"syntheticOnly":True,"documents":343,"ocrPending":3,"topics":len(manifest["topics"]),"resolvedWikiEdges":edges,"seconds":round(time.monotonic()-start,2),"originalsUnchanged":True,"existingVaultNotesAndSettingsUnchanged":True,"manifestHashesMatch":True,"noOriginalCopies":True,"networkUsed":False,"hostSha256":sha(exe),"workerSha256":sha(args.payload.resolve()/"modules/documents/engine/DocumentWorker.exe"),"limits":"Vocabulary-based links, no semantic or archaeological validation; Obsidian GUI not automated."}
+report={"ok":True,"syntheticOnly":True,"documents":343,"noRecognizableText":3,"topics":len(manifest["topics"]),"resolvedWikiEdges":edges,"seconds":round(time.monotonic()-start,2),"originalsUnchanged":True,"existingVaultNotesAndSettingsUnchanged":True,"manifestHashesMatch":True,"noOriginalCopies":True,"networkUsed":False,"hostSha256":sha(exe),"workerSha256":sha(args.payload.resolve()/"modules/documents/engine/DocumentWorker.exe"),"limits":"Vocabulary-based links, no semantic or archaeological validation; Obsidian GUI not automated."}
 (root/"document-library-validation.json").write_text(json.dumps(report,indent=2,ensure_ascii=False),encoding="utf-8")
 print(json.dumps(report,ensure_ascii=False),flush=True)

@@ -20,6 +20,7 @@ ColumnLayout {
         }
     }
     Label { text: qsTr("Añade documentos, analiza el lote y prepara sus fichas. Revisa resúmenes y evidencias antes de exportar a Obsidian."); color: Theme.body; font.pixelSize: Theme.caption; wrapMode: Text.Wrap; Layout.fillWidth: true }
+    DocumentReadingOptions { Layout.fillWidth: true; controller: documentLibrary }
     ListView { Layout.fillWidth: true; Layout.preferredHeight: count?Math.min(70,count*44):42; clip: true; model: documentLibrary.inputs; ScrollBar.vertical: ScrollBar {}
         delegate: ItemDelegate { required property var modelData; required property int index; width: ListView.view.width; height: 44
             contentItem: RowLayout { Symbol { name: modelData.directory?"folder":"document"; tint: Theme.muted } Label { text: modelData.path; textFormat: Text.PlainText; color: Theme.body; elide: Text.ElideMiddle; Layout.fillWidth: true; font.pixelSize: Theme.caption } IconButton { symbol: "close"; hint: qsTr("Quitar ubicación del lote"); enabled: !documentLibrary.busy; onClicked: documentLibrary.removeInput(index) } }
@@ -43,7 +44,7 @@ ColumnLayout {
     Flow { Layout.fillWidth: true; spacing: 8
         CheckBox { id: automaticLinks; checked: true; text: qsTr("Incluir conceptos y conexiones con evidencia"); enabled: !documentLibrary.busy&&documentLibrary.hasAnalysis; palette.windowText: Theme.body; font.pixelSize: Theme.caption }
     }
-    Label { text: qsTr("Procesamiento local; los libros largos pueden tardar. Revisa las interpretaciones y sus citas antes de exportar. Los escaneos necesitan OCR."); color: Theme.muted; font.pixelSize: Theme.caption; wrapMode: Text.Wrap; Layout.fillWidth: true }
+    Label { text: qsTr("Procesamiento local; los libros largos pueden tardar. Las páginas OCR quedan identificadas; revisa nombres, cifras, interpretaciones y citas antes de exportar."); color: Theme.muted; font.pixelSize: Theme.caption; wrapMode: Text.Wrap; Layout.fillWidth: true }
     ProgressBar { Layout.fillWidth: true; visible: documentLibrary.busy; value: documentLibrary.progress; indeterminate: value===0; Layout.preferredHeight: 4 }
     Label { text: documentLibrary.message; textFormat: Text.PlainText; color: documentLibrary.error?Theme.error:Theme.body; font.pixelSize: Theme.caption; wrapMode: Text.Wrap; Layout.fillWidth: true }
     TabBar { id: results; Layout.fillWidth: true
@@ -83,7 +84,7 @@ ColumnLayout {
             TextArea { text: page.previewText; readOnly: true; selectByMouse: true; textFormat: TextEdit.PlainText; wrapMode: TextEdit.Wrap; color: Theme.body; font.pixelSize: Theme.bodySize; Accessible.name: qsTr("Contenido y citas del análisis"); background: Rectangle { color: Theme.content; radius: Theme.radiusSmall; border.color: Theme.line } }
         }
     }
-    FileDialog { id: inputFiles; title: qsTr("Añadir documentos al lote"); fileMode: FileDialog.OpenFiles; nameFilters: [qsTr("Documentos (*.pdf *.md *.markdown *.docx)")]; onAccepted: documentLibrary.addInputs(selectedFiles) }
+    FileDialog { id: inputFiles; title: qsTr("Añadir documentos al lote"); fileMode: FileDialog.OpenFiles; nameFilters: [qsTr("Documentos (*.pdf *.md *.markdown *.docx *.doc)")]; onAccepted: documentLibrary.addInputs(selectedFiles) }
     FolderDialog { id: inputFolder; title: qsTr("Carpeta de documentos para analizar"); onAccepted: documentLibrary.addInputs([selectedFolder]) }
     FolderDialog { id: destination; title: qsTr("Destino de la biblioteca; cada lote creará una subcarpeta nueva"); onAccepted: documentLibrary.destination=hub.localPath(selectedFolder) }
     Shortcut { sequence: Qt.platform.os==="osx"?"Meta+O":"Ctrl+O"; enabled: !documentLibrary.busy; onActivated: inputFiles.open() }

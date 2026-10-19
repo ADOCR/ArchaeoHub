@@ -44,3 +44,15 @@ completo, revisa los binarios, fuentes correspondientes y avisos exactos de **to
 sus dependencias. La aceptación de un EULA no sustituye esas obligaciones.
 La preparación de este repositorio público no certifica una auditoría legal del
 instalador local ni lo publica automáticamente.
+
+## Lectura documental opcional y distribuida
+
+PDFium/pypdfium2, Tesseract/tesserocr, tessdata_fast y bibliotecas de imágenes
+conservan sus licencias en `modules/documents/engine/reading/licenses` del paquete.
+Las revisiones y hashes de preparación están en `resources/document-reading-runtime.json`.
+Antiword se ejecuta como programa separado bajo GPL-2.0-or-later; su licencia,
+fuentes correspondientes, shim y pasos de compilación se incluyen junto al
+ejecutable en `reading/antiword/corresponding-source.zip`. No se utiliza el
+getopt DOS de terceros ajeno a las fuentes compiladas. La licencia MIT del Hub
+no sustituye estas condiciones. LibreOffice se usa como instalación opcional
+separada; no se redistribuye con este paquete.

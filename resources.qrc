@@ -10,12 +10,13 @@
 <file>ui/components/FrostedGlass.qml</file><file>ui/components/MaterialBackdrop.qml</file>
 <file>ui/components/EmptyState.qml</file><file>ui/components/NavItem.qml</file><file>ui/components/ToolCard.qml</file>
 <file>ui/components/CommandPalette.qml</file>
+<file>ui/components/DocumentReadingOptions.qml</file>
 <file>ui/components/NewProjectDialog.qml</file>
 <file>ui/pages/HomePage.qml</file><file>ui/pages/ToolsPage.qml</file><file>ui/pages/ToolPage.qml</file>
 <file>ui/pages/CatalogPage.qml</file>
 <file>ui/pages/CoordinatePage.qml</file>
 <file>ui/pages/TranscriptionPage.qml</file>
-<file>ui/pages/DocumentPage.qml</file>
+<file>ui/pages/DocumentPage.qml</file><file>ui/pages/PdfPage.qml</file>
 <file>ui/pages/DocumentSummaryPage.qml</file>
 <file>ui/pages/DocumentLibraryPage.qml</file>
 <file>ui/pages/DocumentConversionPage.qml</file>

@@ -5,10 +5,17 @@ La aceptación se refiere a las condiciones que correspondan a cada componente.
 No cambia su licencia, titularidad o derechos concedidos, ni establece por sí sola
 una licencia abierta o propietaria para el código original de ArchaeoHub.
 
+El código propio de ArchaeoHub se publica bajo MIT; su texto se incluye en LICENSE.
+Las licencias de terceros se aplican por separado.
+
 Esta distribución local incluye:
 - Qt 6: bibliotecas dinámicas y condiciones LGPLv3 / licencias de terceros.
 - PROJ: transformación geodésica y base de definiciones, con sus avisos.
 - Python, Pillow, pillow-heif y openpyxl: catálogo y lectura/escritura Excel.
+- PDFium/pypdfium2, Tesseract/tesserocr y tessdata_fast: vistas previas y OCR local,
+  con los avisos incluidos en el runtime documental.
+- Antiword: ejecutable separado GPL-2.0-or-later para Word binario. Sus fuentes
+  correspondientes y pasos de compilación se incluyen junto al ejecutable.
 - pypdf: lectura local de PDF. El resumen usa un servicio Ollama local y modelos
   instalados por separado; no se incluyen ni descargan automáticamente.
 - whisper.cpp / ggml, ONNX Runtime, onnx-asr y Silero VAD: transcripción local.

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(ArchaeologyWorkbench VERSION 0.5.4 LANGUAGES CXX)
+project(ArchaeologyWorkbench VERSION 0.6.0 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -48,7 +48,7 @@ endif()
 
 qt_add_executable(ArchaeoHub app/main.cpp app/UiChaos.cpp ui/Hub.cpp ui/ToolFilter.h ui/SymbolProvider.cpp
     modules/catalog/CatalogController.cpp modules/coordinates/CoordinateController.cpp
-    modules/transcription/TranscriptionController.cpp modules/documents/DocumentController.cpp modules/documents/DocumentLibraryController.cpp modules/inventory/InventoryController.cpp resources.qrc)
+    modules/transcription/TranscriptionController.cpp modules/documents/DocumentController.cpp modules/documents/DocumentLibraryController.cpp modules/documents/PdfController.cpp modules/inventory/InventoryController.cpp resources.qrc)
 if(WIN32)
     enable_language(RC)
     configure_file(resources/windows.rc.in ${CMAKE_CURRENT_BINARY_DIR}/workbench.rc @ONLY)
@@ -123,7 +123,7 @@ if(BUILD_TESTING)
     add_test(NAME coordinates.text COMMAND coordinate_text_tests)
     if(WORKBENCH_BUILD_APP AND WORKBENCH_BUILD_INTEGRATION_TESTS)
     qt_add_executable(native_controller_tests tests/native_controller_tests.cpp ui/Hub.cpp resources.qrc
-        modules/catalog/CatalogController.cpp modules/coordinates/CoordinateController.cpp modules/transcription/TranscriptionController.cpp modules/documents/DocumentController.cpp modules/documents/DocumentLibraryController.cpp modules/inventory/InventoryController.cpp)
+        modules/catalog/CatalogController.cpp modules/coordinates/CoordinateController.cpp modules/transcription/TranscriptionController.cpp modules/documents/DocumentController.cpp modules/documents/DocumentLibraryController.cpp modules/documents/PdfController.cpp modules/inventory/InventoryController.cpp)
     target_link_libraries(native_controller_tests PRIVATE WorkbenchServices WorkbenchCoordinateDomain Qt6::Test Qt6::Network)
     if(MSVC)
         target_compile_options(native_controller_tests PRIVATE /utf-8)

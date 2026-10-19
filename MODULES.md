@@ -237,3 +237,12 @@ loopback. Los IDs de pasaje, citas literales y referencias de síntesis se valid
 Las relaciones incluyen evidencia, explicación y reviewStatus=proposed. El protocolo
 export conserva library.export y añade fichas/conceptos/conexiones/evidencias cuando
 el plan las contiene. Conversión legada independiente, sin exigir un modelo.
+
+## Espacio PDF y lectura documental
+
+El módulo documental incorpora PdfController/QProcess y una base SQLite propia
+para copias, resultados versionados y eventos encadenados. QML sólo presenta
+estado, selección y vistas previas; PDFium, Tesseract y Antiword se cargan en
+el worker. Las operaciones y el consentimiento local se describen en
+[PDF_WORKBENCH.md](docs/PDF_WORKBENCH.md). No existe un servidor de control ni
+un servicio externo de firmas.

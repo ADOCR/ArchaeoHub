@@ -12,8 +12,9 @@ independientes dentro de una misma interfaz y mantiene el procesamiento local.
 - **Coordenadas:** PROJ, CRS por EPSG, 201 accesos predefinidos, zonas UTM,
   conversión individual o por lotes e importación/exportación XLSX/CSV.
 - **Transcripción:** audio y video, Whisper/Parakeet, subtítulos y minutas.
-- **Gestión documental:** PDF con texto, DOCX y Markdown; conversión a Markdown,
-  resúmenes con un modelo local y biblioteca para Obsidian con evidencia de enlaces.
+- **Gestión documental:** PDF, DOCX, Word binario y Markdown; OCR local, conversión
+  a Markdown, resúmenes y conexiones para Obsidian. Añade un espacio PDF con
+  operaciones, copias conservadas, historial, respaldos y consentimiento de bajo riesgo.
 - **Inventario:** trazabilidad, cantidades, importaciones conservadas y tablas
   CSV/XLSX. No se certifica conformidad con una plantilla digital oficial del MNCR.
 
@@ -24,7 +25,7 @@ y tablas conservan superficies sólidas.
 
 ## Estado
 
-Versión de referencia **0.5.4**. La aplicación completa y el instalador han sido
+Versión de desarrollo **0.6.0**. La entrega anterior de referencia es **0.5.4**. La aplicación completa y el instalador han sido
 compilados y probados localmente en **Windows x64**. Linux y macOS son objetivos
 de portabilidad; todavía no se afirma una validación completa allí. La CI propuesta
 comprueba contratos del Core y pruebas Python, no la aplicación completa por SO.
@@ -33,7 +34,10 @@ Este repositorio contiene fuentes y pruebas; no incluye instaladores, fotografí
 audios, bases arqueológicas ni pesos grandes de IA. Los dos recursos ONNX pequeños
 de preprocesamiento/VAD conservan sus atribuciones MIT en [THIRD_PARTY.md](THIRD_PARTY.md).
 Ollama y los modelos para resúmenes son dependencias locales opcionales, no incluidos.
-OCR y lectura de Word binario `.doc` están pendientes.
+OCR español/inglés y Word binario `.doc` se procesan localmente en un motor separado.
+Office a PDF requiere LibreOffice local opcional.
+
+Consulta [Herramientas PDF: inicio con un comando, permisos, almacén y respaldo](docs/PDF_WORKBENCH.md).
 
 ## Compilar y colaborar
 
@@ -46,6 +50,15 @@ OCR y lectura de Word binario `.doc` están pendientes.
 El Core puede compilarse sin el SDK de transcripción. La aplicación completa
 requiere preparar los SDK y los motores descritos en BUILDING.md; no hay descargas
 silenciosas al arrancar ni una dependencia de las carpetas del desarrollador.
+
+## Inicio del motor PDF desde fuentes
+
+```text
+python tools/pdf_local.py --setup --store ./local-pdf-store
+```
+
+La preparación descarga dependencias explícitamente; los documentos se procesan
+localmente. El Hub completo conserva su compilación C++/Qt descrita en BUILDING.md.
 
 ## Licencia
 

@@ -17,6 +17,7 @@ def main():
     parser.add_argument('--output',type=Path,required=True);parser.add_argument('--icon',type=Path,required=True)
     args=parser.parse_args();root=Path(__file__).resolve().parents[1];payload=args.payload.resolve();output=args.output.resolve()
     if not (payload/'ArchaeoHub.exe').is_file():raise FileNotFoundError('Build/deploy the Hub before packaging')
+    if not (payload/'LICENSE').is_file():raise FileNotFoundError('Include the project MIT license in the payload before packaging')
     files=sorted(p for p in payload.rglob('*') if p.is_file())
     for p in files:
         if p.is_symlink() or not p.resolve().is_relative_to(payload):raise ValueError('Reparse/symlink path in payload')
@@ -35,7 +36,7 @@ def main():
     (work/'payload-hashes.json').write_text(json.dumps(hashes,indent=2)+'\n',encoding='utf-8')
     brand=json.loads((root/'resources/branding.json').read_text(encoding='utf-8'))
     import sys
-    subprocess.run([sys.executable,str(root/'tools/build_third_party_notice.py')],check=True)
+    subprocess.run([sys.executable,str(root/'tools/build_third_party_notice.py'),'--payload',str(payload)],check=True)
     version=re.search(r'project\(ArchaeologyWorkbench VERSION (\d+\.\d+\.\d+)',(root/'CMakeLists.txt').read_text(encoding='utf-8')).group(1)
     definitions={'PRODUCT_NAME':brand['displayName'],'PRODUCT_VERSION':version+'.0','OUTPUT_FILE':output,
         'ICON_FILE':args.icon.resolve(),'INSTALL_MANIFEST':installing,'UNINSTALL_MANIFEST':removing,

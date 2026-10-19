@@ -24,6 +24,8 @@ class DocumentLibraryController final:public QObject {
     Q_PROPERTY(QString message READ message NOTIFY changed)
     Q_PROPERTY(QString resultFolder READ resultFolder NOTIFY changed)
     Q_PROPERTY(QString destination READ destination WRITE setDestination NOTIFY changed)
+    Q_PROPERTY(QString ocrMode READ ocrMode WRITE setOcrMode NOTIFY changed)
+    Q_PROPERTY(QString ocrLanguage READ ocrLanguage WRITE setOcrLanguage NOTIFY changed)
 public:
     DocumentLibraryController(TaskManager &tasks,const QString &profile,QObject *parent=nullptr,quint16 localPort=11434,bool conversionOnly=false);
     ~DocumentLibraryController() override;
@@ -35,6 +37,8 @@ public:
     int readyCount() const{return m_ready;}int failedCount() const{return m_failed;}
     QString message() const{return m_message;}QString resultFolder() const{return m_resultFolder;}
     QString destination() const{return m_destination;}void setDestination(const QString &path){if(!m_busy){m_destination=path;emit changed();}}
+    QString ocrMode() const{return m_ocrMode;}void setOcrMode(const QString &mode);
+    QString ocrLanguage() const{return m_ocrLanguage;}void setOcrLanguage(const QString &language);
     Q_INVOKABLE void addInputs(const QVariantList &urls);Q_INVOKABLE void removeInput(int index);
     Q_INVOKABLE void analyze();Q_INVOKABLE void exportLibrary(const QUrl &parent,bool automaticLinks=true);Q_INVOKABLE void cancel();
     Q_INVOKABLE void enrich(const QString &model);
@@ -49,6 +53,7 @@ private:
     QJsonObject m_analysis;QString m_planPath,m_pendingPlan;
     quint16 m_port;
     bool m_conversionOnly;
+    QString m_ocrMode="auto",m_ocrLanguage="spa+eng";
     bool m_busy=false,m_error=false,m_cancelled=false;double m_progress=0;int m_ready=0,m_failed=0;
 };
 }

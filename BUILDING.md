@@ -75,6 +75,8 @@ Desde un entorno Python con `requirements-build.txt`:
 ```text
 python tools/build_catalog_engine.py
 python tools/build_spreadsheet_engine.py
+python -m pip install -r requirements-reading.txt
+python tools/prepare_document_reading.py
 python tools/build_document_engine.py
 python tools/build_inventory_engine.py
 python tools/stage_coordinate_engine.py --destination build/modules/coordinates/engine --bin <PROJ-bin> --data <PROJ-data>
@@ -97,8 +99,8 @@ comodidad para el build Windows completo; para Core usa los comandos CMake anter
 Con PowerShell 7, Qt SDK, Python de desarrollo y motores ya preparados:
 
 ```powershell
-./tools/deploy_windows.ps1 -QtRoot <Qt-SDK> -PythonExe <Python-desarrollo> -StagingDirectory dist/ArchaeoHub-0.5.4
-python tools/build_installer.py --payload dist/ArchaeoHub-0.5.4 --nsis <makensis.exe> --icon resources/app.ico --output dist/ArchaeoHub-0.5.4-Setup-x64.exe
+./tools/deploy_windows.ps1 -QtRoot <Qt-SDK> -PythonExe <Python-desarrollo> -StagingDirectory dist/ArchaeoHub-0.6.0
+python tools/build_installer.py --payload dist/ArchaeoHub-0.6.0 --nsis <makensis.exe> --icon resources/app.ico --output dist/ArchaeoHub-0.6.0-Setup-x64.exe
 ```
 
 Usa staging nuevo y verifica los módulos con un PATH mínimo antes de empaquetar.
@@ -110,3 +112,14 @@ ajenos al desinstalar y exige aceptación explícita de avisos de terceros.
 No hay publicación automática de binarios. La revisión del SDK/GIS y las obligaciones
 de redistribución del paquete completo están separadas de la licencia MIT de las
 fuentes; consulta [publicación](docs/PUBLISHING.md) y [terceros](THIRD_PARTY.md).
+
+## OCR y Word binario
+
+`prepare_document_reading.py` descarga versiones fijadas por hash explícitamente,
+compila Antiword separado con CMake y prepara idiomas rápidos spa/eng. Conserva
+licencias y fuentes correspondientes GPL en el runtime. Necesita CMake y un
+compilador C; en Windows usa una terminal de desarrollo MSVC. El script de
+congelado crea una generación nueva y renombra la anterior sin sobrescribir
+archivos que pudieran estar enlazados a entregas existentes. La instalación
+final no necesita Python global. LibreOffice no se incluye ni se instala
+silenciosamente. Consulta docs/PDF_WORKBENCH.md para operaciones y límites.

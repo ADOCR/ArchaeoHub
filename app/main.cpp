@@ -12,6 +12,7 @@
 #include "modules/transcription/TranscriptionController.h"
 #include "modules/documents/DocumentController.h"
 #include "modules/documents/DocumentLibraryController.h"
+#include "modules/documents/PdfController.h"
 #include "modules/inventory/InventoryController.h"
 #include "UiChaos.h"
 #include "shared/UiNetworkPolicy.h"
@@ -107,7 +108,7 @@ int main(int argc,char **argv){
     app.setFont(systemFont);
     QQuickStyle::setStyle("Basic");QQuickWindow::setTextRenderType(QQuickWindow::QtTextRendering);
     QCommandLineParser parser;parser.setApplicationDescription("Modular archaeology workbench");parser.addHelpOption();parser.addVersionOption();
-    for(const auto &name:{"data-dir","report","screenshot","route","theme","configure-tool","launch-tool","program","interpreter","export-icon","width","height","create-project","parent-folder","catalog-source","catalog-output","catalog-site","catalog-operation","catalog-project","coordinate-request","coordinate-export","coordinate-ui-options","ui-network-probe","document-request","document-export","library-request","library-ui-request","inventory-request","inventory-open"})
+    for(const auto &name:{"data-dir","report","screenshot","route","theme","configure-tool","launch-tool","program","interpreter","export-icon","width","height","create-project","parent-folder","catalog-source","catalog-output","catalog-site","catalog-operation","catalog-project","coordinate-request","coordinate-export","coordinate-ui-options","ui-network-probe","document-request","document-export","library-request","library-ui-request","inventory-request","inventory-open","pdf-request","pdf-tab","pdf-preview-id"})
         parser.addOption(QCommandLineOption(QStringList{name},QString("Value for %1").arg(name),"value"));
     parser.addOption({"self-check","Check installation without opening a window"});parser.addOption({"smoke-test","Render UI and exit"});
     parser.addOption({"palette","Open command palette during UI verification"});
@@ -137,7 +138,7 @@ int main(int argc,char **argv){
     const auto serverName="archaeohub-"+QString::fromLatin1(QCryptographicHash::hash(identity.toUtf8(),QCryptographicHash::Sha256).toHex().left(32));
     if(!profileLock.tryLock(0)){
         if(profileLock.error()!=QLockFile::LockFailedError){writeReport(parser.value("report"),{{"ok",false},{"code","profile.lock_unavailable"}});std::fputs("No se pudo proteger el perfil de ArchaeoHub. Revisa los permisos.\n",stderr);return 12;}
-        const bool command=parser.isSet("self-check")||parser.isSet("smoke-test")||parser.isSet("chaos-test")||parser.isSet("coordinate-request")||parser.isSet("document-request")||parser.isSet("library-request")||parser.isSet("inventory-request")||parser.isSet("configure-tool")||parser.isSet("launch-tool")||parser.isSet("create-project");
+        const bool command=parser.isSet("self-check")||parser.isSet("smoke-test")||parser.isSet("chaos-test")||parser.isSet("coordinate-request")||parser.isSet("pdf-request")||parser.isSet("document-request")||parser.isSet("library-request")||parser.isSet("inventory-request")||parser.isSet("configure-tool")||parser.isSet("launch-tool")||parser.isSet("create-project");
         bool activated=false;
         if(!command){QLocalSocket socket;socket.connectToServer(serverName);if(socket.waitForConnected(1000)){socket.write("activate\n");activated=socket.waitForBytesWritten(1000);}}
         writeReport(parser.value("report"),{{"ok",!command&&activated},{"alreadyRunning",true},{"code","profile.in_use"}});
@@ -187,6 +188,7 @@ int main(int argc,char **argv){
         }
         ToolFilter filter;filter.setSourceModel(&registry);
         catalog::CatalogController catalog(tasks,dataDirectory);
+        documents::PdfController pdfWorkspace(tasks,dataDirectory);
         documents::DocumentController documents(tasks,dataDirectory);
         documents::DocumentLibraryController documentLibrary(tasks,dataDirectory);
         documents::DocumentLibraryController documentConversion(tasks,dataDirectory,nullptr,11434,true);
@@ -216,6 +218,15 @@ int main(int argc,char **argv){
                 ok=false;controller.exportLibrary(QUrl::fromLocalFile(request["destination"].toString()),request["automaticLinks"].toBool(true));if(controller.busy()){deadline.start(250000);operation.exec();}if(controller.busy()){controller.cancel();ok=false;}
             }
             writeReport(parser.value("report"),{{"ok",ok},{"ready",controller.readyCount()},{"failed",controller.failedCount()},{"research",controller.hasAnalysis()},{"connections",QJsonArray::fromVariantList(controller.connections())},{"topics",QJsonArray::fromVariantList(controller.topics())},{"rows",QJsonArray::fromVariantList(controller.rows())},{"folder",controller.resultFolder()},{"message",controller.message()}});return ok?0:13;
+        }
+        if(parser.isSet("pdf-request")){
+            QFile input(parser.value("pdf-request"));if(!input.open(QIODevice::ReadOnly)||input.size()>1024*1024)return 12;
+            const auto request=QJsonDocument::fromJson(input.readAll()).object();QEventLoop operation;QTimer deadline;deadline.setSingleShot(true);bool ok=false;
+            QObject::connect(&pdfWorkspace,&documents::PdfController::completed,&operation,[&](bool succeeded){ok=succeeded;operation.quit();});
+            QObject::connect(&deadline,&QTimer::timeout,&operation,&QEventLoop::quit);
+            pdfWorkspace.execute(request["action"].toString(),request["values"].toObject().toVariantMap());
+            if(pdfWorkspace.busy()){deadline.start(600000);operation.exec();}if(pdfWorkspace.busy())pdfWorkspace.cancel();
+            auto report=QJsonObject::fromVariantMap(pdfWorkspace.result());report["ok"]=ok;report["message"]=pdfWorkspace.message();writeReport(parser.value("report"),report);return ok?0:12;
         }
         if(parser.isSet("document-request")){
             QFile input(parser.value("document-request"));if(!input.open(QIODevice::ReadOnly)||input.size()>65536)return 12;
@@ -250,6 +261,7 @@ int main(int argc,char **argv){
         engine.rootContext()->setContextProperty("volumes",&volumes);engine.rootContext()->setContextProperty("tasks",&tasks);
         engine.rootContext()->setContextProperty("catalog",&catalog);engine.rootContext()->setContextProperty("coordinates",&coordinates);
         engine.rootContext()->setContextProperty("transcription",&transcription);
+        engine.rootContext()->setContextProperty("pdfWorkspace",&pdfWorkspace);
         engine.rootContext()->setContextProperty("documents",&documents);
         engine.rootContext()->setContextProperty("documentLibrary",&documentLibrary);
         engine.rootContext()->setContextProperty("documentConversion",&documentConversion);
@@ -297,6 +309,12 @@ int main(int argc,char **argv){
                 });timer->start();
             }
         }
+        auto pdfPreviewStarted=std::make_shared<bool>(false);
+        if(parser.isSet("pdf-tab"))QTimer::singleShot(50,&app,[&]{if(auto page=window->findChild<QObject*>("documentWorkspace"))page->setProperty("currentTab",3);});
+        if(parser.isSet("pdf-preview-id")){
+            auto timer=new QTimer(window);timer->setInterval(100);
+            QObject::connect(timer,&QTimer::timeout,window,[&,timer,pdfPreviewStarted]{if(pdfWorkspace.busy())return;if(auto page=window->findChild<QObject*>("pdfWorkspace")){timer->stop();timer->deleteLater();*pdfPreviewStarted=true;page->setProperty("selectedId",parser.value("pdf-preview-id"));pdfWorkspace.execute("preview",{{"document",parser.value("pdf-preview-id")},{"page",1}});}});timer->start();
+        }
         if(parser.isSet("document-library")||parser.isSet("library-ui-request"))QTimer::singleShot(50,&app,[&]{if(auto page=window->findChild<QObject*>("documentWorkspace"))page->setProperty("currentTab",conversionUi?2:1);});
         if(parser.isSet("library-ui-request"))QTimer::singleShot(150,&app,[&]{
             addLibraryInputs(libraryUiRequest);
@@ -329,7 +347,9 @@ int main(int argc,char **argv){
         }
         auto smokeAttempts=std::make_shared<int>(0);auto smokeSettled=std::make_shared<bool>(false);auto smokeTimer=new QTimer(&app);smokeTimer->setInterval(1700);
         if(parser.isSet("smoke-test")){QObject::connect(smokeTimer,&QTimer::timeout,&app,[&,smokeAttempts,smokeSettled,smokeTimer]{
-            if((catalog.busy()||coordinates.busy()||documentLibrary.busy()||documentConversion.busy()||inventory.busy()||(hub.route()=="tool/workbench.transcription"&&!transcription.ready()))&&++*smokeAttempts<(libraryUiRequest["research"].toBool()?2000:120))return;smokeTimer->stop();
+            const auto previewItem=window->findChild<QObject*>("pdfPagePreview");
+            const bool pdfPreviewReady=!parser.isSet("pdf-preview-id")||(*pdfPreviewStarted&&previewItem&&previewItem->property("status").toInt()==1);
+            if(((!pdfPreviewReady&&!pdfWorkspace.error())||catalog.busy()||coordinates.busy()||pdfWorkspace.busy()||documentLibrary.busy()||documentConversion.busy()||inventory.busy()||(hub.route()=="tool/workbench.transcription"&&!transcription.ready()))&&++*smokeAttempts<(libraryUiRequest["research"].toBool()?2000:120))return;smokeTimer->stop();
             if(!*smokeSettled){*smokeSettled=true;smokeTimer->start(400);return;}
             QJsonArray buttonStyles;
             for(auto button:window->findChildren<QObject*>("actionButton")){
@@ -360,9 +380,9 @@ int main(int argc,char **argv){
                     if(auto item=page->findChild<QQuickItem*>(name))coordinateUi[name]=QJsonObject{{"visible",item->isVisible()},{"text",item->property("text").toString()},{"currentText",item->property("currentText").toString()},{"width",item->width()}};
             }
             bool saved=zoomCheck["ok"].toBool();if(parser.isSet("screenshot")){const auto path=parser.value("screenshot");QDir().mkpath(QFileInfo(path).absolutePath());saved=window->grabWindow().save(path)&&saved;}
-            const bool moduleReady=!catalog.busy()&&!coordinates.busy()&&!documentLibrary.busy()&&!documentConversion.busy()&&!inventory.busy()&&(!parser.isSet("inventory-open")||inventory.opened())&&(!parser.isSet("library-ui-request")||(conversionUi?documentConversion.hasPlan():documentLibrary.hasPlan()))&&(!libraryUiRequest["research"].toBool()||documentLibrary.hasAnalysis())&&(!parser.isSet("catalog-source")||catalog.opened())&&(!parser.isSet("catalog-project")||catalog.opened())&&(hub.route()!="tool/workbench.transcription"||transcription.ready());
+            const bool moduleReady=pdfPreviewReady&&!pdfWorkspace.busy()&&!catalog.busy()&&!coordinates.busy()&&!documentLibrary.busy()&&!documentConversion.busy()&&!inventory.busy()&&(!parser.isSet("inventory-open")||inventory.opened())&&(!parser.isSet("library-ui-request")||(conversionUi?documentConversion.hasPlan():documentLibrary.hasPlan()))&&(!libraryUiRequest["research"].toBool()||documentLibrary.hasAnalysis())&&(!parser.isSet("catalog-source")||catalog.opened())&&(!parser.isSet("catalog-project")||catalog.opened())&&(hub.route()!="tool/workbench.transcription"||transcription.ready());
             writeReport(parser.value("report"),{{"ok",saved&&moduleReady&&warningSnapshot().isEmpty()},{"startupMs",readyMs},{"route",hub.route()},
-                {"qmlWarnings",QJsonArray::fromStringList(warningSnapshot())},{"glassSurfaces",glassSurfaces},{"graphicsApi",int(window->rendererInterface()->graphicsApi())},{"uiNetworkRequestsBlocked",uiNetworkPolicy.blocked->load()},{"buttonStyles",buttonStyles},{"coordinateUi",coordinateUi},{"catalogZoom",zoomCheck},{"screenshotSaved",saved},{"windowIconSet",!window->icon().isNull()},{"transcriptionReady",transcription.ready()},{"inventoryOpened",inventory.opened()},{"inventoryRecords",inventory.state().value("stats").toMap().value("records").toInt()},{"libraryReady",documentLibrary.readyCount()},{"libraryTopics",documentLibrary.topics().size()},{"catalogOpened",catalog.opened()},{"catalogSite",catalog.state().value("site").toString()}});app.exit(saved&&moduleReady&&warningSnapshot().isEmpty()?0:5);
+                {"qmlWarnings",QJsonArray::fromStringList(warningSnapshot())},{"pdfPreviewReady",pdfPreviewReady},{"glassSurfaces",glassSurfaces},{"graphicsApi",int(window->rendererInterface()->graphicsApi())},{"uiNetworkRequestsBlocked",uiNetworkPolicy.blocked->load()},{"buttonStyles",buttonStyles},{"coordinateUi",coordinateUi},{"catalogZoom",zoomCheck},{"screenshotSaved",saved},{"windowIconSet",!window->icon().isNull()},{"transcriptionReady",transcription.ready()},{"inventoryOpened",inventory.opened()},{"inventoryRecords",inventory.state().value("stats").toMap().value("records").toInt()},{"libraryReady",documentLibrary.readyCount()},{"libraryTopics",documentLibrary.topics().size()},{"catalogOpened",catalog.opened()},{"catalogSite",catalog.state().value("site").toString()}});app.exit(saved&&moduleReady&&warningSnapshot().isEmpty()?0:5);
         });smokeTimer->start();}
         return app.exec();
     }catch(const std::exception &error){

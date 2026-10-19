@@ -4,18 +4,18 @@ No realiza solicitudes de red. Informa reglas y rutas relativas sin revelar valo
 La revisión está acotada; no garantiza detectar todas las credenciales posibles.
 """
 from pathlib import Path
-import argparse, hashlib, json, re, subprocess, sys
+import argparse, hashlib, json, re, subprocess, sys, os
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
-IGNORED = {'.git','.local','.venv','venv','__pycache__','dist','out','third_party','models','modelos','data','datasets','outputs','.cache'}
+IGNORED = {'local-pdf-store','.git','.local','.venv','venv','__pycache__','dist','out','third_party','models','modelos','data','datasets','outputs','.cache'}
 TOP_LEVEL = {'.github','app','core','services','shared','ui','modules','tests','tools','packaging','resources','docs','config'}
 ROOT_FILES = {'AGENTS.md','LICENSE','README.md','BUILDING.md','ARCHITECTURE.md','MODULES.md','DESIGN.md','THIRD_PARTY.md',
               'CONTRIBUTING.md','SECURITY.md','CMakeLists.txt','resources.qrc','.gitignore','.gitattributes',
-              'requirements.txt','requirements-build.txt','requirements-geodesy.txt'}
+              '.env.example','requirements.txt','requirements-build.txt','requirements-geodesy.txt','requirements-reading.txt'}
 ALLOWED_MODELS = {'modules/transcription/native/resources/nemo128.onnx','modules/transcription/native/resources/silero_vad.onnx'}
 BANNED_SUFFIXES = {'.exe','.dll','.so','.dylib','.pdb','.zip','.7z','.dmg','.appimage','.gguf','.ggml','.bin',
-                   '.sqlite','.sqlite3','.db','.ahinv','.xlsx','.xls','.csv','.pdf','.docx','.wav','.mp3','.ogg','.mp4',
+                   '.sqlite','.sqlite3','.db','.ahinv','.xlsx','.xls','.csv','.pdf','.docx','.doc','.traineddata','.whl','.tgz','.tar','.wav','.mp3','.ogg','.mp4',
                    '.pem','.key','.pfx','.p12','.pyc','.log'}
 BINARY_ASSETS = {'.onnx','.png','.ico'}
 ALLOWED_ARTWORK = {'docs/preview.png','resources/app.ico'}
@@ -39,7 +39,7 @@ def findings(root, relative):
     if path.is_symlink():return issues+['symlink']
     if not path.is_file():return issues+['missing-file']
     if path.stat().st_size>10*1024*1024:issues.append('oversized-source-file')
-    if path.suffix.lower() in BANNED_SUFFIXES or path.name.startswith('.env'):
+    if path.suffix.lower() in BANNED_SUFFIXES or (path.name.startswith('.env') and relative!='.env.example'):
         issues.append('data-binary-or-credential-file')
     if path.suffix.lower()=='.onnx' and relative not in ALLOWED_MODELS:issues.append('unapproved-model')
     if path.suffix.lower() in ('.png','.ico') and relative not in ALLOWED_ARTWORK:issues.append('unreviewed-image')
@@ -53,8 +53,13 @@ def files(root, tracked):
     if tracked:
         command=subprocess.run(['git','ls-files','-z','--cached'],cwd=root,capture_output=True,check=True)
         return sorted(set(command.stdout.decode('utf-8').split('\0'))-{''})
-    return sorted(p.relative_to(root).as_posix() for p in root.rglob('*') if p.is_file()
-                  and not any(part in IGNORED or part.startswith('build') for part in p.relative_to(root).parts[:-1]))
+    selected=[]
+    for directory,folders,names in os.walk(root,followlinks=False):
+        folders[:]=[name for name in folders if name not in IGNORED and not name.startswith('build')]
+        for name in names:
+            path=Path(directory)/name
+            selected.append(path.relative_to(root).as_posix())
+    return sorted(selected)
 
 def verify_resources(root):
     issues=[]

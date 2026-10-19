@@ -378,3 +378,12 @@ termina completo. Propuestas verificables por cita, no interpretaciones certific
 DocumentConversionPage reutiliza el servicio de conversión con una instancia
 independiente de DocumentLibraryController, restringida a PDF/DOCX y sin temas/IA;
 selección, plan, tareas y resultados no sustituyen los de la biblioteca.
+
+## Espacio PDF y lectura documental
+
+El módulo documental incorpora PdfController/QProcess y una base SQLite propia
+para copias, resultados versionados y eventos encadenados. QML sólo presenta
+estado, selección y vistas previas; PDFium, Tesseract y Antiword se cargan en
+el worker. Las operaciones y el consentimiento local se describen en
+[PDF_WORKBENCH.md](docs/PDF_WORKBENCH.md). No existe un servidor de control ni
+un servicio externo de firmas.

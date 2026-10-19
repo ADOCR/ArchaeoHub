@@ -16,7 +16,8 @@ ColumnLayout {
             ActionButton { text: qsTr("Cancelar"); visible: documentConversion.busy; onClicked: documentConversion.cancel() }
         }
     }
-    Label { text: qsTr("Convierte PDF con texto y Word (.docx) a archivos .md, individualmente o por lotes. Esta sección no requiere modelos de IA ni genera resúmenes o conexiones."); color: Theme.body; font.pixelSize: Theme.bodySize; wrapMode: Text.Wrap; Layout.fillWidth: true }
+    Label { text: qsTr("Convierte PDF y Word (.docx y .doc 97–2003) a Markdown, por archivos o carpetas. No requiere Ollama ni genera resúmenes o conexiones."); color: Theme.body; font.pixelSize: Theme.bodySize; wrapMode: Text.Wrap; Layout.fillWidth: true }
+    DocumentReadingOptions { Layout.fillWidth: true; controller: documentConversion }
     ListView { Layout.fillWidth: true; Layout.preferredHeight: Math.max(60,Math.min(130,count*44)); model: documentConversion.inputs; clip: true; ScrollBar.vertical: ScrollBar {}
         delegate: ItemDelegate { required property var modelData; required property int index; width: ListView.view.width; height: 44
             contentItem: RowLayout { Label { text: modelData.path; textFormat: Text.PlainText; elide: Text.ElideMiddle; color: Theme.body; Layout.fillWidth: true } IconButton { symbol: "close"; hint: qsTr("Quitar de la lista"); enabled: !documentConversion.busy; onClicked: documentConversion.removeInput(index) } }
@@ -40,8 +41,8 @@ ColumnLayout {
             contentItem: ColumnLayout { Label { text: modelData.name; textFormat: Text.PlainText; color: Theme.ink; elide: Text.ElideMiddle; Layout.fillWidth: true } Label { text: modelData.status==="ready"?qsTr("Listo · %1 caracteres").arg(modelData.characters):modelData.message; textFormat: Text.PlainText; color: modelData.status==="ready"?Theme.muted:Theme.warning; wrapMode: Text.Wrap; Layout.fillWidth: true; font.pixelSize: Theme.caption } }
         }
     }
-    Label { text: qsTr("Conserva texto extraíble, localizadores y referencia al original. No reproduce exactamente el diseño de Word ni tablas complejas. Los PDF escaneados necesitan OCR; los Word antiguos .doc deben convertirse antes a .docx."); color: Theme.muted; font.pixelSize: Theme.caption; wrapMode: Text.Wrap; Layout.fillWidth: true }
-    FileDialog { id: files; title: qsTr("PDF y Word para convertir"); fileMode: FileDialog.OpenFiles; nameFilters: [qsTr("PDF y Word (*.pdf *.docx)")]; onAccepted: documentConversion.addInputs(selectedFiles) }
+    Label { text: qsTr("Conserva páginas, procedencia y referencia al original. El OCR reconoce impresos y necesita revisión de nombres, cifras y tablas. Hasta 200 páginas OCR por PDF; no reproduce exactamente diseños ni escritura a mano."); color: Theme.muted; font.pixelSize: Theme.caption; wrapMode: Text.Wrap; Layout.fillWidth: true }
+    FileDialog { id: files; title: qsTr("PDF y Word para convertir"); fileMode: FileDialog.OpenFiles; nameFilters: [qsTr("PDF y Word (*.pdf *.docx *.doc)")]; onAccepted: documentConversion.addInputs(selectedFiles) }
     FolderDialog { id: folder; title: qsTr("Carpeta con PDF y Word"); onAccepted: documentConversion.addInputs([selectedFolder]) }
     FolderDialog { id: destination; title: qsTr("Destino de los Markdown"); onAccepted: documentConversion.destination=hub.localPath(selectedFolder) }
     Shortcut { sequence: Qt.platform.os==="osx"?"Meta+O":"Ctrl+O"; enabled: !documentConversion.busy; onActivated: files.open() }

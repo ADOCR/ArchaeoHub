@@ -1,0 +1,4 @@
+# Dependencias opcionales para preparar el lector con OCR; no se instalan al abrir el Hub.
+pypdfium2==5.14.0
+tesserocr==2.11.0; sys_platform != "win32"
+tesserocr @ https://github.com/simonflueckiger/tesserocr-windows_build/releases/download/tesserocr-v2.11.0-tesseract-5.5.3/tesserocr-2.11.0-cp312-cp312-win_amd64.whl#sha256=74604b65547b6e988dcdab0d6d7366964ec588a9fd28a526b2ca9b9f8b8d3dea ; sys_platform == "win32" and python_version == "3.12" and platform_machine == "AMD64"

@@ -9,6 +9,9 @@
 #include "modules/transcription/TranscriptionController.h"
 #include "modules/documents/DocumentController.h"
 #include "modules/documents/DocumentLibraryController.h"
+#include "modules/documents/PdfController.h"
+#include <QPdfWriter>
+#include <QPainter>
 #include "shared/LocalModels.h"
 #include "modules/inventory/InventoryController.h"
 #include <QTcpServer>
@@ -42,6 +45,20 @@ private slots:
         const auto previous=controller.searchResults();controller.search("","invalid-group");QTRY_VERIFY_WITH_TIMEOUT(!controller.busy(),10000);
         QVERIFY(controller.error());QCOMPARE(controller.technicalCode(),QString("input.crs_group"));QCOMPARE(controller.searchResults(),previous);
         QCOMPARE(controller.sourceCode(),source);QCOMPARE(controller.targetCode(),target);QCOMPARE(tasks.activeCount(),0);
+    }
+    void pdfWorkspaceUsesBundledWorkerAndPreservesOriginal(){
+        QTemporaryDir root;Store store(root.path());TaskManager tasks(store);
+        const auto input=QDir(root.path()).filePath("Original.pdf");
+        {QPdfWriter writer(input);QPainter painter(&writer);painter.drawText(100,100,"PDF DE PRUEBA");}
+        const auto original=contents(input);documents::PdfController controller(tasks,root.path());QSignalSpy finished(&controller,&documents::PdfController::completed);
+        controller.importFiles({QUrl::fromLocalFile(input)});QTRY_COMPARE_WITH_TIMEOUT(finished.size(),1,20000);QVERIFY2(finished.last().first().toBool(),qPrintable(controller.message()));
+        QCOMPARE(controller.documents().size(),1);const auto id=controller.documents().first().toMap()["id"].toString();
+        controller.execute("transform",{{"documents",QVariantList{id}},{"warningsAccepted",true},{"options",QVariantMap{{"action","rotate"},{"angle",90}}}});
+        QTRY_COMPARE_WITH_TIMEOUT(finished.size(),2,20000);QVERIFY2(finished.last().first().toBool(),qPrintable(controller.message()));QCOMPARE(controller.documents().size(),2);
+        controller.execute("preview",{{"document",id},{"page",1}});QTRY_COMPARE_WITH_TIMEOUT(finished.size(),3,20000);QVERIFY2(finished.last().first().toBool(),qPrintable(controller.message()));QVERIFY(QFileInfo::exists(controller.result()["preview"].toString()));
+        controller.execute("transform",{{"documents",QVariantList{id}},{"options",QVariantMap{{"action","compress"}}}});
+        QTRY_COMPARE_WITH_TIMEOUT(finished.size(),4,20000);QVERIFY(!finished.last().first().toBool());QCOMPARE(contents(input),original);QCOMPARE(tasks.activeCount(),0);
+        const auto previous=controller.storePath();const auto count=controller.documents().size();controller.selectStore(QUrl::fromLocalFile(root.path()));QTRY_COMPARE_WITH_TIMEOUT(finished.size(),5,20000);QVERIFY(!finished.last().first().toBool());QCOMPARE(controller.storePath(),previous);QCOMPARE(controller.documents().size(),count);
     }
     void remoteModelMetadataFailsClosed(){
         QVERIFY(isRemoteModel(QJsonObject{{"remote_host","https://example.invalid"}},"local-looking-alias"));
