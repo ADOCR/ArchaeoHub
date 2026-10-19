@@ -31,6 +31,22 @@ QByteArray contents(const QString &path){QFile file(path);if(!file.open(QIODevic
 class NativeControllerContracts final:public QObject {
     Q_OBJECT
 private slots:
+    void inventoryFormsCreateMaterialAndStableQr(){
+        QTemporaryDir root;Store store(root.path());TaskManager tasks(store);inventory::InventoryController controller(tasks,root.path());QSignalSpy done(&controller,&inventory::InventoryController::completed);
+        const auto database=QDir(root.path()).filePath("Materiales.ahinv");controller.create(QUrl::fromLocalFile(database),{{"project","Prueba"},{"site","QA"}});
+        QTRY_COMPARE_WITH_TIMEOUT(done.size(),1,15000);QVERIFY(done.last().first().toBool());
+        const QVariantMap schema{{"title","Ficha"},{"slug","ficha"},{"createMaterial",true},{"fields",QVariantList{
+            QVariantMap{{"id","operation"},{"label","Operación"},{"type","text"},{"mapping","operacion"},{"required",true}},
+            QVariantMap{{"id","box"},{"label","Caja"},{"type","text"},{"mapping","caja"}},
+            QVariantMap{{"id","quantity"},{"label","Cerámica"},{"type","number"},{"mapping","q_cer"}}}}};
+        controller.executeForm("forms.save",{{"schema",schema}});QTRY_COMPARE_WITH_TIMEOUT(done.size(),2,15000);QVERIFY2(done.last().first().toBool(),qPrintable(controller.message()));
+        const auto id=controller.workspace()["forms"].toList().first().toMap()["id"].toString();
+        controller.executeForm("forms.submit",{{"form",id},{"revision",1},{"values",QVariantMap{{"operation","2"},{"box","01"},{"quantity",4}}}});
+        QTRY_COMPARE_WITH_TIMEOUT(done.size(),3,15000);QVERIFY2(done.last().first().toBool(),qPrintable(controller.message()));QCOMPARE(controller.state()["stats"].toMap()["quantity"].toInt(),4);
+        const auto label=controller.workspace()["labels"].toList().first().toMap();controller.executeForm("labels.preview",{{"label",label["id"]}});
+        QTRY_COMPARE_WITH_TIMEOUT(done.size(),4,15000);QVERIFY2(done.last().first().toBool(),qPrintable(controller.message()));QVERIFY(controller.formResult()["qrPreview"].toString().startsWith("data:image/png;base64,"));
+        controller.executeForm("labels.resolve",{{"payload",label["payload"]}});QTRY_COMPARE_WITH_TIMEOUT(done.size(),5,15000);QVERIFY(done.last().first().toBool());QCOMPARE(controller.formResult()["selection"].toMap()["id"],label["id"]);QCOMPARE(tasks.activeCount(),0);
+    }
     void coordinateCatalogGroupsAndPagingPreserveSelection(){
         QTemporaryDir root;Store store(root.path());TaskManager tasks(store);
         coordinates::CoordinateController controller(tasks,root.path());

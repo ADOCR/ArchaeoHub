@@ -3,7 +3,7 @@
 <file>resources/app.ico</file>
 <file>resources/project-templates/archaeology.json</file>
 <file>modules/transcription/tool.json</file><file>modules/catalog/tool.json</file><file>modules/coordinates/tool.json</file>
-<file>modules/documents/tool.json</file><file>modules/inventory/tool.json</file><file>ui/pages/InventoryPage.qml</file>
+<file>modules/documents/tool.json</file><file>modules/inventory/tool.json</file><file>ui/pages/InventoryPage.qml</file><file>ui/pages/InventoryForms.qml</file>
 <file>ui/Main.qml</file><file>ui/themes/qmldir</file><file>ui/themes/Theme.qml</file>
 <file>ui/components/Symbol.qml</file><file>ui/components/ActionButton.qml</file><file>ui/components/IconButton.qml</file>
 <file>ui/components/AppField.qml</file><file>ui/components/GlassSurface.qml</file><file>ui/components/StatusBadge.qml</file>

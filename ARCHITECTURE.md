@@ -1,5 +1,10 @@
 # Arquitectura de ArchaeoHub
 
+Formularios, respuestas, adjuntos, UUID de etiquetas y ubicaciones viven en la
+SQLite del inventario. El esquema es aditivo y la captura utiliza su controlador
+asíncrono, con una transacción que incluye el nuevo material. No agrega servicios
+HTTP al arranque. Véase docs/INVENTORY_FORMS.md.
+
 Referencia actual: 0.5.4 en Windows. Se conservan a continuación los incrementos
 históricos y el diseño de evolución; README.md resume el alcance actual.
 

@@ -1,5 +1,10 @@
 # Módulos y manifiestos
 
+Inventario añade `forms.*` y `labels.*` al motor separado: plantillas versionadas,
+respuestas vinculadas a materiales, adjuntos SQLite y etiquetas locales. El puente
+C++ publica resultados y progreso; QML captura sin ejecutar lógica de dominio.
+Véase [Formularios y QR](docs/INVENTORY_FORMS.md).
+
 Manifiestos schema 1, adaptadores de proceso y workspaces compilados implementados
 en 0.3.0. No hay ABI publicada de plugins binarios. Los contratos genéricos de jobs
 de dominio siguen propuestos; los cinco módulos integrados actuales usan controladores propios.

@@ -295,6 +295,11 @@ def export(request):
     return {'output':str(output),'sha256':digest(output),'records':len(rows),'stats':stats}
 
 def dispatch(request):
+    if str(request.get('op','')).startswith(('forms.','labels.')):
+        cancelled(request)
+        from inventory_forms import dispatch as dispatch_forms
+        try:return dispatch_forms(request)
+        except sqlite3.IntegrityError as exc:raise ValueError('El identificador ya existe o la vinculación no es válida. No se aplicaron cambios.') from exc
     operations={'create':create,'open':snapshot,'list':snapshot,'preview':preview,'import':import_source,'add':add,'export':export}
     if request.get('op') not in operations:raise ValueError('Operación de inventario no compatible.')
     cancelled(request)

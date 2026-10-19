@@ -9,6 +9,7 @@ ColumnLayout {
     id: page; objectName: "inventoryWorkspace"; spacing: 10
     property var stats: inventory.state.stats || ({})
     function openEntry(){entryDialog.open()}
+    function openForms(){formsDialog.open();inventory.executeForm("forms.open",{})}
     RowLayout { Layout.fillWidth: true
         Symbol { name: "tools"; tint: Theme.accent }
         Label { text: qsTr("Inventario de materiales"); color: Theme.ink; font.pixelSize: Theme.h1; font.weight: Font.DemiBold; Layout.fillWidth: true }
@@ -20,6 +21,7 @@ ColumnLayout {
             ActionButton { text: qsTr("Importar tabla…"); enabled: inventory.opened&&!inventory.busy; onClicked: sourceFile.open() }
             ActionButton { text: qsTr("Ingresar material…"); variant: "primary"; enabled: inventory.opened&&!inventory.busy; onClicked: entryDialog.open() }
             ActionButton { text: qsTr("Exportar…"); enabled: inventory.opened&&!inventory.busy; onClicked: exportFile.open() }
+            ActionButton { text: qsTr("Formularios y QR…"); enabled: inventory.opened&&!inventory.busy; onClicked: page.openForms() }
             ActionButton { text: qsTr("Cancelar"); visible: inventory.busy; onClicked: inventory.cancel() }
         }
     }
@@ -54,7 +56,7 @@ ColumnLayout {
     }
     Label { text: qsTr("Exporta Inventario, Análisis, Pendientes y Procedencia a Excel, o todos los registros a CSV. La preparación MNCR conserva los tipos de colección separados; la entrega oficial necesita su plantilla digital, sin alterar columnas."); color: Theme.muted; font.pixelSize: Theme.caption; wrapMode: Text.Wrap; Layout.fillWidth: true }
 
-    Connections { target: inventory; function onCompleted(ok) { if(ok&&Object.keys(inventory.preview).length>0) previewDialog.open(); if(ok&&entryDialog.saving){
+    Connections { target: inventory; function onCompleted(ok) { if(ok&&inventory.operation==="preview"&&Object.keys(inventory.preview).length>0) previewDialog.open(); if(ok&&entryDialog.saving){
         entryDialog.close();entryDialog.saving=false;
         for(let i=0;i<counts.count;i++)counts.itemAt(i).value="";
         for(let i of [10,12,13])entryFields.itemAt(i).value="";
@@ -63,6 +65,9 @@ ColumnLayout {
     FileDialog { id: newFile; title: qsTr("Guardar nuevo inventario"); fileMode: FileDialog.SaveFile; nameFilters: [qsTr("Inventario ArchaeoHub (*.ahinv)")]; defaultSuffix: "ahinv"; onAccepted: inventory.create(selectedFile,{project:projectName.text,site:siteCode.text}) }
     FileDialog { id: sourceFile; title: qsTr("Revisar fuente normalizada"); nameFilters: [qsTr("Tablas normalizadas (*.json *.xlsx *.csv)")]; onAccepted: inventory.reviewImport(selectedFile) }
     FileDialog { id: exportFile; title: qsTr("Exportar sin reemplazar archivos"); fileMode: FileDialog.SaveFile; nameFilters: [qsTr("Excel (*.xlsx)"),qsTr("CSV (*.csv)")]; defaultSuffix: selectedNameFilter.index===0?"xlsx":"csv"; onAccepted: inventory.exportFile(selectedFile) }
+    Dialog { id: formsDialog; title: qsTr("Formularios y etiquetas del inventario"); modal: true; anchors.centerIn: Overlay.overlay; width: Math.min(1160,page.width); height: Math.min(780,page.height); standardButtons: Dialog.Close
+        contentItem: InventoryForms { }
+    }
     Dialog { id: createDialog; title: qsTr("Nuevo inventario"); modal: true; anchors.centerIn: Overlay.overlay; width: Math.min(500,page.width); standardButtons: Dialog.Ok|Dialog.Cancel
         ColumnLayout { anchors.fill: parent
             Label { text: qsTr("Proyecto"); color: Theme.body }

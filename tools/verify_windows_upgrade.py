@@ -5,12 +5,14 @@ import hashlib
 import json
 import sqlite3
 import subprocess
+import shutil
 from verify_windows_installer import install, sha, clean_environment, registry_snapshot
 
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--previous",type=Path,required=True);parser.add_argument("--current",type=Path,required=True)
 parser.add_argument("--payload",type=Path,required=True);parser.add_argument("--workdir",type=Path,required=True)
 parser.add_argument("--fixture",type=Path,required=True)
+parser.add_argument("--inventory-fixture",type=Path)
 args=parser.parse_args();root=args.workdir.resolve()
 root.mkdir(parents=True,exist_ok=True)
 if any(root.iterdir()):raise ValueError("Use an empty verification directory")
@@ -31,6 +33,10 @@ settings=profile/"preferences.ini";settings.write_text("[appearance]\ntheme=dark
 userfile=installed/"Mis archivos"/"conservar.txt";userfile.parent.mkdir();userfile.write_bytes(b"USER FILE: preserve during upgrade and uninstall")
 projectfile=parent/"Proyecto QA"/"dato_usuario.txt";projectfile.write_bytes(b"SYNTHETIC PROJECT DATA")
 kept={p:sha(p) for p in (settings,userfile,projectfile)}
+if args.inventory_fixture:
+    inventory_copy=userfile.parent/'Inventario conservado.ahinv'
+    shutil.copy2(args.inventory_fixture,inventory_copy)
+    kept[inventory_copy]=sha(inventory_copy)
 database=profile/"workbench.sqlite"
 with sqlite3.connect(database) as db:
     db.execute("INSERT OR IGNORE INTO favorites VALUES(?)",("workbench.transcription",))
@@ -52,5 +58,6 @@ assert subprocess.run(command,timeout=60).returncode==0
 assert all(sha(p)==digest for p,digest in kept.items())
 assert database.is_file() and not exe.exists() and registry_snapshot()==before
 report={"ok":True,"previousInstaller":args.previous.name,"currentInstaller":args.current.name,"previousSha256":sha(args.previous),"currentSha256":sha(args.current),"profileSchema":1,"settingsPreserved":True,"toolConfigurationPreserved":True,"favoritePreserved":True,"projectPreserved":True,"userFilesPreservedAfterUninstall":True,"registryUnchanged":True}
+report['inventoryWithFormsPreserved']=args.inventory_fixture is not None
 (root/"upgrade-validation.json").write_text(json.dumps(report,indent=2,ensure_ascii=False),encoding="utf-8")
 print(json.dumps(report))

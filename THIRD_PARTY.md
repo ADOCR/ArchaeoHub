@@ -47,6 +47,12 @@ instalador local ni lo publica automáticamente.
 
 ## Lectura documental opcional y distribuida
 
+Formularios y QR utilizan python-qrcode 8.2 (BSD) y Pillow en el motor de
+inventario. Avisos exactos de qrcode y su dependencia Windows colorama:
+`resources/licenses/inventory`. El paquete conserva los avisos de Pillow y
+Python. No se incorpora código ni servicios de Tally, Fillout, Cognito Forms o
+QR Tiger. ZXing se utiliza sólo en QA para contrastar las etiquetas generadas.
+
 PDFium/pypdfium2, Tesseract/tesserocr, tessdata_fast y bibliotecas de imágenes
 conservan sus licencias en `modules/documents/engine/reading/licenses` del paquete.
 Las revisiones y hashes de preparación están en `resources/document-reading-runtime.json`.

@@ -16,7 +16,8 @@ independientes dentro de una misma interfaz y mantiene el procesamiento local.
   a Markdown, resúmenes y conexiones para Obsidian. Añade un espacio PDF con
   operaciones, copias conservadas, historial, respaldos y consentimiento de bajo riesgo.
 - **Inventario:** trazabilidad, cantidades, importaciones conservadas y tablas
-  CSV/XLSX. No se certifica conformidad con una plantilla digital oficial del MNCR.
+  CSV/XLSX; formularios editables, adjuntos, etiquetas QR y ubicación de cajas y
+  bolsas. No se certifica conformidad con una plantilla digital oficial del MNCR.
 
 Incluye proyectos con estructura de carpetas, favoritos, actividad, registro de
 volúmenes, temas claro/oscuro/sistema y opciones de accesibilidad. Los motores se
@@ -25,7 +26,7 @@ y tablas conservan superficies sólidas.
 
 ## Estado
 
-Versión de desarrollo **0.6.0**. La entrega anterior de referencia es **0.5.4**. La aplicación completa y el instalador han sido
+Versión de desarrollo **0.6.1**. La entrega anterior de referencia es **0.6.0**. La aplicación completa y el instalador han sido
 compilados y probados localmente en **Windows x64**. Linux y macOS son objetivos
 de portabilidad; todavía no se afirma una validación completa allí. La CI propuesta
 comprueba contratos del Core y pruebas Python, no la aplicación completa por SO.
@@ -38,6 +39,7 @@ OCR español/inglés y Word binario `.doc` se procesan localmente en un motor se
 Office a PDF requiere LibreOffice local opcional.
 
 Consulta [Herramientas PDF: inicio con un comando, permisos, almacén y respaldo](docs/PDF_WORKBENCH.md).
+Consulta [Formularios, QR, ubicación y respaldo de inventarios](docs/INVENTORY_FORMS.md).
 
 ## Compilar y colaborar
 

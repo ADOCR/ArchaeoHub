@@ -1,6 +1,33 @@
 """Empaqueta el dominio aislado de inventario SQLite/openpyxl con las dependencias existentes."""
 from pathlib import Path
-import subprocess,sys,shutil
+import hashlib
+import json
+import subprocess
+import sys
+import shutil
+import tempfile
+from importlib.metadata import distribution
+from build_document_engine import install_generation
+
 root=Path(__file__).resolve().parents[1]
-subprocess.run([sys.executable,'-m','PyInstaller','--noconfirm','--onedir','--console','--name','InventoryWorker','--contents-directory','_internal','--distpath',str(root/'build/inventory-freeze'),'--workpath',str(root/'.local/inventory-freeze/work'),'--specpath',str(root/'.local/inventory-freeze'),'--exclude-module','numpy','--exclude-module','pandas','--exclude-module','PIL',str(root/'modules/inventory/inventory_worker.py')],check=True,cwd=root)
-shutil.copytree(root/'build/inventory-freeze/InventoryWorker',root/'build/modules/inventory/engine',dirs_exist_ok=True)
+build=root/'build';build.mkdir(exist_ok=True)
+temporary=Path(tempfile.mkdtemp(prefix='inventory-generation-',dir=build))
+try:
+    sources={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in (root/'modules/inventory').glob('*.py')}
+    subprocess.run([sys.executable,'-m','PyInstaller','--noconfirm','--onedir','--console','--name','InventoryWorker','--contents-directory','_internal','--distpath',str(temporary/'freeze'),'--workpath',str(temporary/'work'),'--specpath',str(temporary/'spec'),'--exclude-module','numpy','--exclude-module','pandas','--exclude-module','tkinter','--hidden-import','qrcode',str(root/'modules/inventory/inventory_worker.py')],check=True,cwd=root)
+    staged=temporary/'freeze/InventoryWorker'
+    if sources!={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in (root/'modules/inventory').glob('*.py')}:
+        raise ValueError('Las fuentes de inventario cambiaron durante el empaquetado.')
+    package=distribution('qrcode');notices=[]
+    for relative in package.files or []:
+        if '.dist-info/' in str(relative) and any(s in str(relative).lower() for s in ('license','copying')):
+            source=Path(package.locate_file(relative))
+            if source.is_file():
+                target=staged/'licenses/qrcode'/source.name;target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(source,target);notices.append(target.relative_to(staged).as_posix())
+    if not notices:raise ValueError('Falta la licencia de qrcode.')
+    (staged/'ORIGIN.json').write_text(json.dumps({'sources':sources,'qrcode':package.version,'notices':notices},indent=2)+'\n',encoding='utf-8')
+    previous=install_generation(staged,build/'modules/inventory/engine',build)
+    print(json.dumps({'engine':str(build/'modules/inventory/engine'),'previousGeneration':str(previous)}))
+finally:
+    if temporary.exists() and temporary.resolve().parent==build.resolve() and temporary.name.startswith('inventory-generation-'):
+        shutil.rmtree(temporary)
