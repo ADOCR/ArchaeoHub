@@ -67,6 +67,11 @@ def main():
             result=zxingcpp.read_barcode(image)
             assert result and result.text==box['payload']
             decoded.append(result.text)
+    call('reject-low-contrast','labels.export',{'label':box['id'],'output':str(root/'Contraste.png'),'foreground':'#ffffff','background':'#000000'},ok=False)
+    assert call('selection-after-color-error','labels.resolve',{'payload':box['payload']})['selection']['id']==box['id']
+    call('palette-color','labels.export',{'label':box['id'],'output':str(root/'Paleta.png'),'foreground':'#183f7a','background':'#fff8e7'})
+    with Image.open(root/'Paleta.png') as image:
+        decoded_color=zxingcpp.read_barcode(image);assert decoded_color and decoded_color.text==box['payload']
     call('qr-svg','labels.export',{'label':box['id'],'output':str(root/'Etiqueta.svg')})
     call('labels-sheet','labels.print',{'labels':[r['id'] for r in labels],'output':str(root/'Etiquetas.html')})
     call('preview','labels.preview',{'label':box['id']})
@@ -78,11 +83,20 @@ def main():
     moved=root/'Otra unidad';moved.mkdir();database=moved/'Inventario trasladado.ahinv';shutil.copy2(backup,database)
     assert call('resolve-moved','labels.resolve',{'payload':box['payload']})['selection']['location']==resolved['location']
     ui={}
-    for name,theme,width,height,extra in [('form-dark','dark',1440,1000,['--inventory-forms']),('labels-light','light',1440,1000,['--inventory-labels']),('form-compact','dark',1040,760,['--inventory-forms']),('editor-dark','dark',1440,1000,['--inventory-form-editor'])]:
+    for name,theme,width,height,extra in [('form-dark','dark',1440,1000,['--inventory-forms']),('labels-light','light',1440,1000,['--inventory-labels']),('form-compact','dark',1040,760,['--inventory-forms']),('editor-dark','dark',1440,1000,['--inventory-form-editor']),*[('palette-'+mode,'light',1440,1000,['--inventory-labels','--inventory-appearance',mode]) for mode in ('preset','palette','custom','custom-apply','contrast')]]:
         report=root/(name+'.json')
         process=subprocess.run([str(exe),'--data-dir',str(root/(name+'-profile')),'--smoke-test','--route','tool/workbench.inventory','--inventory-open',str(database),*extra,'--theme',theme,'--width',str(width),'--height',str(height),'--report',str(report),'--screenshot',str(root/(name+'.png'))],env=env,capture_output=True,timeout=90)
         result=json.loads(report.read_text(encoding='utf-8'))
         assert process.returncode==0 and result['ok'] and not result['qmlWarnings'],(name,process.returncode,result,process.stderr.decode(errors='replace'))
+        if name in ('palette-preset','palette-custom-apply','palette-contrast'):
+            with Image.open(root/(name+'.png')) as screenshot:
+                decoded_screen=zxingcpp.read_barcode(screenshot)
+                assert decoded_screen,(name,'El QR visible no se pudo leer')
+                position=decoded_screen.position
+                bounds=(position.top_left.x,position.top_left.y,position.bottom_right.x,position.bottom_right.y)
+                colors=screenshot.convert('RGB').crop(bounds).getcolors(100000)
+                expected={'palette-preset':(24,63,122),'palette-custom-apply':(73,48,95),'palette-contrast':(23,54,93)}[name]
+                assert colors and any(count>20 and color==expected for count,color in colors),(name,'El QR no muestra el color elegido')
         ui[name]=result
     result={'ok':True,'syntheticOnly':True,'originalUnchanged':source.read_bytes()==original,'calls':calls,'decodedQr':decoded,'ui':ui,'hostSha256':hashlib.sha256(exe.read_bytes()).hexdigest(),'workerSha256':hashlib.sha256((payload/'modules/inventory/engine/InventoryWorker.exe').read_bytes()).hexdigest()}
     (root/'forms-validation.json').write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf-8')

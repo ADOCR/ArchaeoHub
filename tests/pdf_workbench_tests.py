@@ -93,6 +93,30 @@ class PdfTests(unittest.TestCase):
     def test_preview_generates_local_image(self):
         a=self.imported();result=self.call('preview',document=a['id'],page=1)
         self.assertTrue(Path(result['preview']).is_file());self.assertEqual(result['inspection']['pageCount'],2)
+        self.assertEqual(Path(result['documentPath']),self.path(a));self.assertEqual(result['document']['id'],a['id'])
+    def test_locate_verifies_hash_expiry_and_managed_state(self):
+        a=self.imported();result=self.call('locate',document=a['id'])
+        self.assertEqual(Path(result['documentPath']),self.path(a));self.assertEqual(result['document']['id'],a['id'])
+        with self.assertRaises(ValueError):self.call('locate',document='../a.pdf')
+        path=self.path(a);path.chmod(0o600);path.write_bytes(b'changed')
+        with self.assertRaises(ValueError):self.call('locate',document=a['id'])
+        b=self.imported(self.b)
+        with closing(sqlite3.connect(self.store/'catalog.sqlite',isolation_level=None)) as db:db.execute("UPDATE documents SET expires='2000-01-01T00:00:00+00:00' WHERE id=?",(b['id'],))
+        with self.assertRaises(ValueError):self.call('locate',document=b['id'])
+        self.call('delete',document=b['id'],confirmation='DELETE')
+        with self.assertRaises(ValueError):self.call('locate',document=b['id'])
+    def test_long_names_keep_extension_and_legacy_pdf_opens_without_mutation(self):
+        long=self.make('documento-'+('largo-'*18)+'.pdf',['PDF LARGO'])
+        row=self.imported(long);self.assertTrue(row['name'].endswith('.pdf'));self.assertLessEqual(len(row['name']),100)
+        output=self.transformed(row,'rotate',angle=90)[0];self.assertTrue(output['name'].endswith('.pdf'))
+        old=self.path(output);legacy=old.with_suffix('');old.rename(legacy)
+        with closing(sqlite3.connect(self.store/'catalog.sqlite',isolation_level=None)) as db:
+            db.execute('UPDATE documents SET name=?,relative=? WHERE id=?',('nombre-antiguo-sin-extension',legacy.relative_to(self.store).as_posix(),output['id']))
+        found=next(r for r in self.call('status')['documents'] if r['id']==output['id']);self.assertTrue(found['isPdf'])
+        result=self.call('locate',document=output['id'],openPdf=True)
+        self.assertEqual(Path(result['documentPath']),legacy);self.assertTrue(result['viewerPath'].endswith('.pdf'));self.assertEqual(sha(result['viewerPath']),output['sha256'])
+        exported=self.call('export',document=output['id'],destination=str(self.root))['file'];self.assertTrue(exported.endswith('.pdf'));self.assertEqual(sha(exported),output['sha256']);self.assertTrue(legacy.is_file())
+        self.assertEqual(len(self.call('status')['documents']),2)
     def test_unsafe_inputs_and_incomplete_reordering_rejected(self):
         for selection in ('0','3','1,1','2-1','1;rm','1-99999'):
             with self.assertRaises(ValueError):page_selection(selection,2)

@@ -11,6 +11,7 @@
 <file>ui/components/EmptyState.qml</file><file>ui/components/NavItem.qml</file><file>ui/components/ToolCard.qml</file>
 <file>ui/components/CommandPalette.qml</file>
 <file>ui/components/DocumentReadingOptions.qml</file>
+<file>ui/components/QrAppearance.qml</file>
 <file>ui/components/NewProjectDialog.qml</file>
 <file>ui/pages/HomePage.qml</file><file>ui/pages/ToolsPage.qml</file><file>ui/pages/ToolPage.qml</file>
 <file>ui/pages/CatalogPage.qml</file>

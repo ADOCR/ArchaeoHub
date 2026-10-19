@@ -71,10 +71,12 @@ foreach($name in @('README.md','ARCHITECTURE.md','MODULES.md','BUILDING.md','DES
     $oldCopy=Join-Path $docsTarget $name
     if(Test-Path -LiteralPath $oldCopy -PathType Leaf){Remove-Item -LiteralPath $oldCopy}
 }
-foreach($name in @('MIGRATION_PLAN.md','AUDIT.md','DATABASE.md','COORDINATE_MODULE_PLAN.md','CRS_REVIEW.md','SOURCES.md','VALIDATION.md','CATALOG_PARITY_REVIEW.md','INVENTORY.md','INVENTORY_FORMS.md','DOCUMENT_LIBRARY.md','PDF_WORKBENCH.md','TESTING.md','PUBLISHING.md')){
+foreach($name in @('MIGRATION_PLAN.md','AUDIT.md','DATABASE.md','COORDINATE_MODULE_PLAN.md','CRS_REVIEW.md','SOURCES.md','VALIDATION.md','CATALOG_PARITY_REVIEW.md','INVENTORY.md','INVENTORY_FORMS.md','MATERIAL_INTAKE_TEMPLATE.md','DOCUMENT_LIBRARY.md','PDF_WORKBENCH.md','TESTING.md','PUBLISHING.md')){
     $source=Join-Path (Join-Path $hubRoot 'docs') $name
     if(Test-Path -LiteralPath $source){Copy-Item -LiteralPath $source -Destination $docsTarget -Force}
 }
+$templateTarget=Join-Path $StagingDirectory 'templates';New-Item -ItemType Directory -Path $templateTarget -Force | Out-Null
+Copy-Item -LiteralPath (Join-Path $hubRoot 'resources\form-templates\material-intake.json') -Destination (Join-Path $templateTarget 'Ingreso_material_fragmentario.json') -Force
 $engineeringTarget=Join-Path $docsTarget 'engineering'
 New-Item -ItemType Directory -Path (Join-Path $engineeringTarget 'references') -Force | Out-Null
 $engineeringSource=Join-Path $hubRoot 'docs\engineering\SKILL.md'

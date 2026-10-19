@@ -67,7 +67,11 @@ ColumnLayout {
         exportAction=action;exportValues=values;exportSuffix=suffix;saveFile.nameFilters=filters;saveFile.open()
     }
     function refreshPreview() {
-        if(selection.id)inventory.executeForm("labels.preview",{label:selection.id,foreground:foreground.text,background:background.text,rounded:rounded.checked})
+        if(selection.id&&appearance.contrastValid)inventory.executeForm("labels.preview",{label:selection.id,foreground:appearance.foregroundColor.toString(),background:appearance.backgroundColor.toString(),rounded:rounded.checked})
+    }
+    function selectLabel(label) {
+        selection=label;qrPreview=""
+        if(appearance.contrastValid)refreshPreview();else inventory.executeForm("labels.resolve",{payload:label.payload})
     }
     function showTab(index) { tabs.currentIndex=index }
     function openEditor() { edit(selectedForm) }
@@ -161,7 +165,7 @@ ColumnLayout {
                         text: (modelData.kind==="container"?qsTr("Envase · "):qsTr("Material · "))+modelData.title
                         contentItem: Label { text: parent.text; textFormat: Text.PlainText; color: Theme.ink; elide: Text.ElideRight; verticalAlignment: Text.AlignVCenter }
                         background: Rectangle { color: parent.highlighted?Theme.accentSoft:parent.hovered?Theme.surface2:"transparent"; radius: 8 }
-                        onClicked: inventory.executeForm("labels.preview",{label:modelData.id,foreground:foreground.text,background:background.text,rounded:rounded.checked})
+                        onClicked: root.selectLabel(modelData)
                     }
                     Label { visible: parent.count===0; anchors.centerIn: parent; width: parent.width; wrapMode: Text.Wrap; text: qsTr("Los envases y materiales aparecerán después del primer ingreso."); color: Theme.muted }
                 }
@@ -174,15 +178,11 @@ ColumnLayout {
                         Label { visible: root.selection.kind==="container"; text: qsTr("Depósito / estante / posición"); color: Theme.body }
                         AppField { id: physicalLocation; visible: root.selection.kind==="container"; text: root.selection.location||""; Layout.fillWidth: true; Accessible.name: qsTr("Ubicación física del envase") }
                         ActionButton { visible: root.selection.kind==="container"; text: qsTr("Guardar ubicación"); enabled: !inventory.busy; onClicked: inventory.executeForm("labels.location",{label:root.selection.id,location:physicalLocation.text}) }
-                        Label { text: qsTr("Color oscuro / fondo claro (#RRGGBB)"); color: Theme.muted; wrapMode: Text.Wrap; Layout.fillWidth: true }
-                        RowLayout { Layout.fillWidth: true
-                            AppField { id: foreground; text: "#102724"; Layout.fillWidth: true; Accessible.name: qsTr("Color de módulos QR"); onTextEdited: previewTimer.restart() }
-                            AppField { id: background; text: "#ffffff"; Layout.fillWidth: true; Accessible.name: qsTr("Color de fondo QR"); onTextEdited: previewTimer.restart() }
-                        }
+                        QrAppearance { id: appearance; Layout.fillWidth: true; onAppearanceChanged: previewTimer.restart() }
                         CheckBox { id: rounded; text: qsTr("Esquinas suaves"); onToggled: previewTimer.restart() }
-                        ActionButton { text: qsTr("Exportar QR…"); enabled: !!root.selection.id&&!inventory.busy; onClicked: root.exportTo("labels.export",{label:root.selection.id,foreground:foreground.text,background:background.text,rounded:rounded.checked},[qsTr("PNG (*.png)"),qsTr("SVG (*.svg)")],"png") }
-                        ActionButton { text: qsTr("Hoja imprimible…"); enabled: !!root.selection.id&&!inventory.busy; onClicked: root.exportTo("labels.print",{labels:[root.selection.id],foreground:foreground.text,background:background.text,rounded:rounded.checked},[qsTr("Hoja imprimible HTML (*.html)")],"html") }
-                        ActionButton { text: qsTr("Imprimir esta página de etiquetas…"); enabled: (inventory.workspace.labels||[]).length>0&&!inventory.busy; onClicked: root.exportTo("labels.print",{labels:inventory.workspace.labels.map(v=>v.id)},[qsTr("Hoja imprimible HTML (*.html)")],"html") }
+                        ActionButton { text: qsTr("Exportar QR…"); enabled: !!root.selection.id&&appearance.contrastValid&&!inventory.busy; onClicked: root.exportTo("labels.export",{label:root.selection.id,foreground:appearance.foregroundColor.toString(),background:appearance.backgroundColor.toString(),rounded:rounded.checked},[qsTr("PNG (*.png)"),qsTr("SVG (*.svg)")],"png") }
+                        ActionButton { text: qsTr("Hoja imprimible…"); enabled: !!root.selection.id&&appearance.contrastValid&&!inventory.busy; onClicked: root.exportTo("labels.print",{labels:[root.selection.id],foreground:appearance.foregroundColor.toString(),background:appearance.backgroundColor.toString(),rounded:rounded.checked},[qsTr("Hoja imprimible HTML (*.html)")],"html") }
+                        ActionButton { text: qsTr("Imprimir esta página de etiquetas…"); enabled: (inventory.workspace.labels||[]).length>0&&appearance.contrastValid&&!inventory.busy; onClicked: root.exportTo("labels.print",{labels:inventory.workspace.labels.map(v=>v.id),foreground:appearance.foregroundColor.toString(),background:appearance.backgroundColor.toString(),rounded:rounded.checked},[qsTr("Hoja imprimible HTML (*.html)")],"html") }
                         Repeater { model: root.selection.records||[]; delegate: Label { required property var modelData; text: qsTr("Op. %1 · Pozo %2 · Nivel %3 · %4 unidades").arg(modelData.operacion||"—").arg(modelData.pozo||"—").arg(modelData.nivel_std||"—").arg(modelData.cantidad_analisis===null?qsTr("pendiente"):modelData.cantidad_analisis||0); textFormat: Text.PlainText; color: Theme.body; wrapMode: Text.Wrap; Layout.fillWidth: true } }
                         Label { visible: root.selection.moreRecords||false; text: qsTr("Se muestran los primeros 100 materiales del envase."); color: Theme.muted; wrapMode: Text.Wrap; Layout.fillWidth: true }
                         Label { text: qsTr("El QR contiene un identificador, no las coordenadas ni los datos del material. Se consulta aquí con el inventario abierto. No es un enlace web público ni requiere internet."); color: Theme.muted; wrapMode: Text.Wrap; font.pixelSize: Theme.caption; Layout.fillWidth: true }

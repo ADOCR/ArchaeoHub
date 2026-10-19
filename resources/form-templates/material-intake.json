@@ -1,0 +1,451 @@
+{
+  "schemaVersion": 1,
+  "title": "Ingreso de material fragmentario · campo y laboratorio",
+  "slug": "ingreso-material-fragmentario-v1",
+  "fields": [
+    {
+      "id": "received_by",
+      "type": "text",
+      "label": "Ingreso · Persona que recibe / registra",
+      "required": true
+    },
+    {
+      "id": "field_reference",
+      "type": "text",
+      "label": "Ingreso · Referencia de ficha, etiqueta o registro de campo",
+      "required": false
+    },
+    {
+      "id": "collection_date",
+      "type": "text",
+      "label": "Ingreso · Fecha de recolección (AAAA-MM-DD; si se conoce)",
+      "required": false,
+      "mapping": "fecha"
+    },
+    {
+      "id": "entry_source",
+      "type": "select",
+      "label": "Ingreso · Procedencia inmediata",
+      "required": true,
+      "options": [
+        "Campo",
+        "Laboratorio",
+        "Traslado interno",
+        "Reingreso"
+      ]
+    },
+    {
+      "id": "transfer_reference",
+      "type": "text",
+      "label": "Ingreso · Referencia de traslado o acta de entrega",
+      "required": false
+    },
+    {
+      "id": "operation",
+      "type": "text",
+      "label": "Procedencia · Operación / actividad documentada",
+      "required": true,
+      "mapping": "operacion"
+    },
+    {
+      "id": "unit_kind",
+      "type": "select",
+      "label": "Procedencia · Tipo de unidad",
+      "required": true,
+      "options": [
+        "Pozo",
+        "Trinchera",
+        "Unidad",
+        "Recolección superficial",
+        "Otra unidad",
+        "No determinada"
+      ]
+    },
+    {
+      "id": "pit",
+      "type": "text",
+      "label": "Procedencia · Identificador del pozo",
+      "required": true,
+      "mapping": "pozo",
+      "visibleWhen": {
+        "field": "unit_kind",
+        "equals": "Pozo"
+      }
+    },
+    {
+      "id": "trench",
+      "type": "text",
+      "label": "Procedencia · Identificador de la trinchera",
+      "required": true,
+      "mapping": "trinchera",
+      "visibleWhen": {
+        "field": "unit_kind",
+        "equals": "Trinchera"
+      }
+    },
+    {
+      "id": "unit",
+      "type": "text",
+      "label": "Procedencia · Identificador de la unidad",
+      "required": true,
+      "mapping": "unidad",
+      "visibleWhen": {
+        "field": "unit_kind",
+        "equals": "Unidad"
+      }
+    },
+    {
+      "id": "other_unit",
+      "type": "text",
+      "label": "Procedencia · Descripción de la otra unidad",
+      "required": true,
+      "visibleWhen": {
+        "field": "unit_kind",
+        "equals": "Otra unidad"
+      }
+    },
+    {
+      "id": "context",
+      "type": "text",
+      "label": "Procedencia · Contexto / rasgo / estrato",
+      "required": false,
+      "mapping": "contexto"
+    },
+    {
+      "id": "level",
+      "type": "text",
+      "label": "Procedencia · Nivel o intervalo según registro de campo",
+      "required": false,
+      "mapping": "nivel_std"
+    },
+    {
+      "id": "depth_from",
+      "type": "number",
+      "label": "Procedencia · Profundidad desde (cm)",
+      "required": false,
+      "mapping": "prof_desde_cm"
+    },
+    {
+      "id": "depth_to",
+      "type": "number",
+      "label": "Procedencia · Profundidad hasta (cm)",
+      "required": false,
+      "mapping": "prof_hasta_cm"
+    },
+    {
+      "id": "provenance_status",
+      "type": "select",
+      "label": "Procedencia · Verificación documental",
+      "required": true,
+      "options": [
+        "Contrastada con el registro de campo",
+        "Con información pendiente"
+      ]
+    },
+    {
+      "id": "provenance_pending",
+      "type": "textarea",
+      "label": "Procedencia · Información faltante y referencia para verificarla",
+      "required": true,
+      "visibleWhen": {
+        "field": "provenance_status",
+        "equals": "Con información pendiente"
+      }
+    },
+    {
+      "id": "box",
+      "type": "text",
+      "label": "Envases · Código de la caja",
+      "required": true,
+      "mapping": "caja"
+    },
+    {
+      "id": "large_bag",
+      "type": "text",
+      "label": "Envases · Código de la bolsa grande (si existe)",
+      "required": false,
+      "mapping": "bolsa_grande"
+    },
+    {
+      "id": "small_bag",
+      "type": "text",
+      "label": "Envases · Código de la bolsita (si existe)",
+      "required": false,
+      "mapping": "bolsita"
+    },
+    {
+      "id": "packaging_status",
+      "type": "select",
+      "label": "Envases · Estado del embalaje",
+      "required": true,
+      "options": [
+        "Sin incidencias observadas",
+        "Requiere revisión"
+      ]
+    },
+    {
+      "id": "packaging_notes",
+      "type": "textarea",
+      "label": "Envases · Incidencia de embalaje y seguimiento",
+      "required": true,
+      "visibleWhen": {
+        "field": "packaging_status",
+        "equals": "Requiere revisión"
+      }
+    },
+    {
+      "id": "label_status",
+      "type": "select",
+      "label": "Envases · Cotejo de etiquetas y documentación",
+      "required": true,
+      "options": [
+        "Coinciden",
+        "Pendiente o con discrepancias"
+      ]
+    },
+    {
+      "id": "label_notes",
+      "type": "textarea",
+      "label": "Envases · Discrepancia de identificación y seguimiento",
+      "required": true,
+      "visibleWhen": {
+        "field": "label_status",
+        "equals": "Pendiente o con discrepancias"
+      }
+    },
+    {
+      "id": "count_mode",
+      "type": "select",
+      "label": "Cantidades · Estado del conteo",
+      "required": true,
+      "options": [
+        "Completo y verificado",
+        "Pendiente de completar"
+      ]
+    },
+    {
+      "id": "declared_total",
+      "type": "number",
+      "label": "Cantidades · Total declarado en la etiqueta, si existe (unidades)",
+      "required": false,
+      "mapping": "cantidad_original"
+    },
+    {
+      "id": "clay",
+      "type": "number",
+      "label": "Conteo completo · Arcilla",
+      "required": false,
+      "mapping": "q_arc",
+      "visibleWhen": {
+        "field": "count_mode",
+        "equals": "Completo y verificado"
+      }
+    },
+    {
+      "id": "fired_clay",
+      "type": "number",
+      "label": "Conteo completo · Arcilla cocida",
+      "required": false,
+      "mapping": "q_arc_coc",
+      "visibleWhen": {
+        "field": "count_mode",
+        "equals": "Completo y verificado"
+      }
+    },
+    {
+      "id": "ceramics",
+      "type": "number",
+      "label": "Conteo completo · Cerámica",
+      "required": false,
+      "mapping": "q_cer",
+      "visibleWhen": {
+        "field": "count_mode",
+        "equals": "Completo y verificado"
+      }
+    },
+    {
+      "id": "undetermined",
+      "type": "number",
+      "label": "Conteo completo · Material indeterminado",
+      "required": false,
+      "mapping": "q_ind",
+      "visibleWhen": {
+        "field": "count_mode",
+        "equals": "Completo y verificado"
+      }
+    },
+    {
+      "id": "lithics",
+      "type": "number",
+      "label": "Conteo completo · Lítica",
+      "required": false,
+      "mapping": "q_lit",
+      "visibleWhen": {
+        "field": "count_mode",
+        "equals": "Completo y verificado"
+      }
+    },
+    {
+      "id": "construction",
+      "type": "number",
+      "label": "Conteo completo · Material constructivo",
+      "required": false,
+      "mapping": "q_const",
+      "visibleWhen": {
+        "field": "count_mode",
+        "equals": "Completo y verificado"
+      }
+    },
+    {
+      "id": "samples",
+      "type": "number",
+      "label": "Conteo completo · Muestras: unidades de muestra, no gramos",
+      "required": false,
+      "mapping": "q_muestra",
+      "visibleWhen": {
+        "field": "count_mode",
+        "equals": "Completo y verificado"
+      }
+    },
+    {
+      "id": "glass",
+      "type": "number",
+      "label": "Conteo completo · Vidrio",
+      "required": false,
+      "mapping": "q_vidrio",
+      "visibleWhen": {
+        "field": "count_mode",
+        "equals": "Completo y verificado"
+      }
+    },
+    {
+      "id": "count_checked",
+      "type": "checkbox",
+      "label": "Conteo completo · Confirmo que los conteos ingresados corresponden al conjunto completo del ingreso",
+      "required": true,
+      "visibleWhen": {
+        "field": "count_mode",
+        "equals": "Completo y verificado"
+      }
+    },
+    {
+      "id": "count_pending_notes",
+      "type": "textarea",
+      "label": "Conteo pendiente · Motivo, avances parciales y trabajo que falta",
+      "required": true,
+      "visibleWhen": {
+        "field": "count_mode",
+        "equals": "Pendiente de completar"
+      }
+    },
+    {
+      "id": "weight_g",
+      "type": "number",
+      "label": "Descripción · Peso medido del material (g; sin sumar envases)",
+      "required": false
+    },
+    {
+      "id": "material_description",
+      "type": "textarea",
+      "label": "Descripción · Contenido, características observables y observaciones del conjunto",
+      "required": true
+    },
+    {
+      "id": "treatment_status",
+      "type": "select",
+      "label": "Laboratorio · Intervenciones previamente registradas",
+      "required": false,
+      "options": [
+        "Sin intervención registrada",
+        "Intervención documentada",
+        "No determinado"
+      ]
+    },
+    {
+      "id": "treatment_notes",
+      "type": "textarea",
+      "label": "Laboratorio · Intervención, responsable y referencia de la ficha",
+      "required": true,
+      "visibleWhen": {
+        "field": "treatment_status",
+        "equals": "Intervención documentada"
+      }
+    },
+    {
+      "id": "condition_status",
+      "type": "select",
+      "label": "Conservación · Observación al ingreso",
+      "required": true,
+      "options": [
+        "Sin evaluación especializada",
+        "Sin alteraciones visibles registradas",
+        "Requiere revisión de conservación"
+      ]
+    },
+    {
+      "id": "condition_notes",
+      "type": "textarea",
+      "label": "Conservación · Alteraciones observadas y seguimiento requerido",
+      "required": true,
+      "visibleWhen": {
+        "field": "condition_status",
+        "equals": "Requiere revisión de conservación"
+      }
+    },
+    {
+      "id": "handling_notes",
+      "type": "textarea",
+      "label": "Conservación · Precauciones o instrucciones ya documentadas",
+      "required": false
+    },
+    {
+      "id": "laboratory_comments",
+      "type": "textarea",
+      "label": "Laboratorio · Comentarios generales del ingreso",
+      "required": false,
+      "mapping": "comentarios_laboratorio"
+    },
+    {
+      "id": "delivered_by",
+      "type": "text",
+      "label": "Trazabilidad · Persona que entrega / transfiere",
+      "required": false
+    },
+    {
+      "id": "counted_by",
+      "type": "text",
+      "label": "Trazabilidad · Persona responsable del conteo completo",
+      "required": true,
+      "visibleWhen": {
+        "field": "count_mode",
+        "equals": "Completo y verificado"
+      }
+    },
+    {
+      "id": "field_document",
+      "type": "file",
+      "label": "Adjunto · Ficha de campo o documento de procedencia",
+      "required": false
+    },
+    {
+      "id": "contents_photo",
+      "type": "file",
+      "label": "Adjunto · Fotografía del conjunto recibido",
+      "required": false
+    },
+    {
+      "id": "label_photo",
+      "type": "file",
+      "label": "Adjunto · Fotografía de la etiqueta o del embalaje",
+      "required": false
+    },
+    {
+      "id": "entry_checked",
+      "type": "checkbox",
+      "label": "Cierre · Revisé los datos ingresados y dejé documentadas las incidencias y los pendientes",
+      "required": true
+    }
+  ],
+  "createMaterial": true,
+  "thankYou": "Ingreso guardado y vinculado al inventario. Revisa el estado del conteo y asigna la ubicación física en Envases y QR."
+}

@@ -75,6 +75,18 @@ private slots:
         controller.execute("transform",{{"documents",QVariantList{id}},{"options",QVariantMap{{"action","compress"}}}});
         QTRY_COMPARE_WITH_TIMEOUT(finished.size(),4,20000);QVERIFY(!finished.last().first().toBool());QCOMPARE(contents(input),original);QCOMPARE(tasks.activeCount(),0);
         const auto previous=controller.storePath();const auto count=controller.documents().size();controller.selectStore(QUrl::fromLocalFile(root.path()));QTRY_COMPARE_WITH_TIMEOUT(finished.size(),5,20000);QVERIFY(!finished.last().first().toBool());QCOMPARE(controller.storePath(),previous);QCOMPARE(controller.documents().size(),count);
+        FolderProbe probe;QDesktopServices::setUrlHandler("file",&probe,"capture");const auto reset=qScopeGuard([]{QDesktopServices::unsetUrlHandler("file");});
+        controller.showDocument(id);QTRY_COMPARE_WITH_TIMEOUT(finished.size(),6,20000);QVERIFY2(finished.last().first().toBool(),qPrintable(controller.message()));
+        const auto managed=controller.result()["documentPath"].toString();QCOMPARE(probe.opened,QUrl::fromLocalFile(managed));QVERIFY(QFileInfo(managed).isFile());
+        probe.opened={};controller.showDocument(id,true);QTRY_COMPARE_WITH_TIMEOUT(finished.size(),7,20000);QVERIFY(finished.last().first().toBool());QCOMPARE(probe.opened,QUrl::fromLocalFile(QFileInfo(managed).absolutePath()));
+        const auto destination=QDir(root.path()).filePath("Entrega");QVERIFY(QDir().mkpath(destination));
+        controller.execute("export",{{"document",id},{"destination",destination}});QTRY_COMPARE_WITH_TIMEOUT(finished.size(),8,20000);QVERIFY(finished.last().first().toBool());const auto exported=controller.lastExportPath();QVERIFY(QFileInfo(exported).isFile());
+        {documents::PdfController reopened(tasks,root.path());QCOMPARE(reopened.lastExportPath(),exported);}
+        controller.refresh();QTRY_COMPARE_WITH_TIMEOUT(finished.size(),9,20000);QVERIFY(finished.last().first().toBool());QCOMPARE(controller.lastExportPath(),exported);
+        probe.opened={};controller.showExport();QCOMPARE(probe.opened,QUrl::fromLocalFile(exported));controller.showExport(true);QCOMPARE(probe.opened,QUrl::fromLocalFile(destination));
+        QVERIFY(QFile::remove(exported));probe.opened={};controller.showExport();QVERIFY(controller.error());QVERIFY(probe.opened.isEmpty());
+        controller.execute("delete",{{"document",id},{"confirmation","DELETE"}});QTRY_COMPARE_WITH_TIMEOUT(finished.size(),10,20000);QVERIFY(finished.last().first().toBool());
+        controller.showDocument(id);QTRY_COMPARE_WITH_TIMEOUT(finished.size(),11,20000);QVERIFY(!finished.last().first().toBool());QVERIFY(probe.opened.isEmpty());QCOMPARE(contents(input),original);QCOMPARE(tasks.activeCount(),0);
     }
     void remoteModelMetadataFailsClosed(){
         QVERIFY(isRemoteModel(QJsonObject{{"remote_host","https://example.invalid"}},"local-looking-alias"));

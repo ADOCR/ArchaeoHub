@@ -33,10 +33,13 @@ def sha(path):
 
 
 def safe_name(value):
-    value = re.sub(r'[\x00-\x1f<>:"/\\|?*]', '_', str(value)).strip(' .')[:100]
-    if not value or value.split('.')[0].upper() in {'CON','PRN','AUX','NUL',*[f'COM{i}' for i in range(1,10)],*[f'LPT{i}' for i in range(1,10)]}:
-        value = 'documento'
-    return value
+    value = re.sub(r'[\x00-\x1f<>:"/\\|?*]', '_', str(value)).strip(' .')
+    suffix=Path(value).suffix
+    if not re.fullmatch(r'\.[A-Za-z0-9]{1,10}',suffix):suffix=''
+    stem=value[:-len(suffix)] if suffix else value
+    if not stem or stem.split('.')[0].upper() in {'CON','PRN','AUX','NUL',*[f'COM{i}' for i in range(1,10)],*[f'LPT{i}' for i in range(1,10)]}:
+        stem = 'documento'
+    return stem[:100-len(suffix)].rstrip(' .')+suffix
 
 
 def publish_new(temporary, target):
@@ -162,11 +165,23 @@ class Store:
         row = self.db.execute('SELECT * FROM documents WHERE id=?', (ident,)).fetchone()
         if row is None:
             raise ValueError('Documento no encontrado en este almacén.')
-        return dict(row)
+        result=dict(row);result['isPdf']=self.is_pdf(result)
+        return result
+
+    def is_pdf(self,row):
+        if Path(row['name']).suffix.lower()=='.pdf':return True
+        if row['state']!='available':return False
+        # Versiones anteriores cortaban la extensión de nombres largos. Sólo se lee la cabecera dentro del almacén.
+        path=self.root/row['relative']
+        if path.is_symlink() or not path.resolve().is_relative_to(self.root):return False
+        try:
+            with path.open('rb') as stream:return b'%PDF-' in stream.read(1024)
+        except OSError:return False
 
     def listing(self):
         rows = [dict(r) for r in self.db.execute("SELECT * FROM documents WHERE kind!='preview' ORDER BY created DESC LIMIT 1000")]
         for row in rows:
+            row['isPdf']=self.is_pdf(row)
             row['expired'] = bool(row['expires'] and row['expires'] <= utc())
             row['details'] = json.loads(row['details'])
         return rows
@@ -214,7 +229,9 @@ class Store:
         directory = Path(directory).resolve()
         if not directory.is_dir() or directory.is_relative_to(self.root):
             raise ValueError('Elige una carpeta de exportación fuera del almacén.')
-        target = directory / (Path(row['relative']).name)
+        filename=Path(row['relative']).name
+        if row['isPdf'] and not filename.lower().endswith('.pdf'):filename+='.pdf'
+        target = directory / filename
         temporary=None
         try:
             with tempfile.NamedTemporaryFile(prefix='.archaeohub-export-',suffix='.tmp',dir=directory,delete=False) as dst:

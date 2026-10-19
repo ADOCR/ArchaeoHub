@@ -7,6 +7,7 @@ import "../components"
 ColumnLayout {
     id: page; objectName: "pdfWorkspace"; spacing: 10
     property string selectedId: ""
+    readonly property var selectedDocument: pdfWorkspace.documents.find(row=>row.id===selectedId)||({})
     property string activeStore: pdfWorkspace.storePath
     onActiveStoreChanged: {selectedId="";selectedIds=[];fields=[]}
     property var selectedIds: []
@@ -26,6 +27,16 @@ ColumnLayout {
         pdfWorkspace.execute("transform",{documents:action==="merge"?selectedIds:[selectedId],options:options,warningsAccepted:accepted.checked})
     }
     Component.onCompleted: pdfWorkspace.refresh()
+    Connections { target: pdfWorkspace
+        function onCompleted(ok) {
+            if(!ok||!pdfWorkspace.result.outputs||pdfWorkspace.result.outputs.length===0)return
+            const document=pdfWorkspace.result.outputs[0]
+            page.selectedId=document.id;page.previewPage=1
+            if(document.isPdf===true)Qt.callLater(function(){
+                if(!pdfWorkspace.busy&&page.selectedId===document.id)pdfWorkspace.execute("preview",{document:document.id,page:1})
+            })
+        }
+    }
     GlassSurface { Layout.fillWidth: true; implicitHeight: controls.implicitHeight+20
         Flow { id: controls; anchors.fill: parent; anchors.margins: 10; spacing: 8
             ActionButton { text: qsTr("Importar originales…"); symbol: "plus"; enabled: !pdfWorkspace.busy; onClicked: inputs.open() }
@@ -40,6 +51,16 @@ ColumnLayout {
     }
     Label { text: qsTr("Uso personal y de bajo riesgo. Las marcas de firma no verifican identidad ni son firmas cualificadas. Revisa cada resultado; este flujo no está destinado a trámites regulados."); color: Theme.warning; wrapMode: Text.Wrap; Layout.fillWidth: true; Layout.minimumWidth: 0; font.pixelSize: Theme.caption }
     Label { text: qsTr("Almacén local: %1").arg(pdfWorkspace.storePath); textFormat: Text.PlainText; elide: Text.ElideMiddle; color: Theme.muted; Layout.fillWidth: true }
+    Frame { visible: pdfWorkspace.lastExportPath.length>0; Layout.fillWidth: true
+        contentItem: ColumnLayout {
+            Label { text: qsTr("Última copia exportada"); color: Theme.ink; font.bold: true }
+            TextArea { objectName: "pdfExportPath"; Layout.fillWidth: true; readOnly: true; selectByMouse: true; text: pdfWorkspace.lastExportPath; textFormat: TextEdit.PlainText; wrapMode: TextEdit.WrapAnywhere; color: Theme.body; background: null }
+            RowLayout {
+                ActionButton { objectName: "pdfOpenExport"; text: qsTr("Abrir copia exportada"); visible: pdfWorkspace.lastExportPath.toLowerCase().endsWith(".pdf"); onClicked: pdfWorkspace.showExport() }
+                ActionButton { text: qsTr("Mostrar carpeta de exportación"); onClicked: pdfWorkspace.showExport(true) }
+            }
+        }
+    }
     SplitView { Layout.fillWidth: true; Layout.fillHeight: true; orientation: Qt.Horizontal
         ColumnLayout { SplitView.preferredWidth: 290; SplitView.minimumWidth: 220
             Label { text: qsTr("Documentos · %1 seleccionados").arg(page.selectedIds.length); color: Theme.ink }
@@ -53,7 +74,7 @@ ColumnLayout {
                             Label { text: modelData.state==="deleted"?qsTr("Eliminado · hash conservado"):modelData.expired?qsTr("Caducado"):modelData.kind==="original"?qsTr("Original conservado"):qsTr("Resultado · %1 KB").arg(Math.ceil(modelData.bytes/1024)); color: Theme.muted; font.pixelSize: Theme.caption }
                         }
                     }
-                    onClicked: { page.selectedId=modelData.id;page.previewPage=1;if(modelData.name.toLowerCase().endsWith(".pdf")&&modelData.state==="available"&&!modelData.expired)pdfWorkspace.execute("preview",{document:page.selectedId,page:1}) }
+                    onClicked: { page.selectedId=modelData.id;page.previewPage=1;if(modelData.isPdf===true&&modelData.state==="available"&&!modelData.expired)pdfWorkspace.execute("preview",{document:page.selectedId,page:1}) }
                 }
                 Label { anchors.centerIn: parent; visible: documents.count===0; text: qsTr("Importa un documento para empezar.\nLos originales externos se conservan."); color: Theme.muted; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; width: parent.width }
             }
@@ -61,6 +82,12 @@ ColumnLayout {
         }
         ScrollView { id: editorScroll; SplitView.fillWidth: true; clip: true
             ColumnLayout { width: editorScroll.availableWidth; spacing: 10
+                Label { text: page.selectedDocument.name||qsTr("Selecciona un documento para ver sus resultados"); textFormat: Text.PlainText; font.bold: true; color: Theme.ink; wrapMode: Text.WrapAnywhere; Layout.fillWidth: true }
+                RowLayout { visible: page.selectedId.length>0; Layout.fillWidth: true
+                    ActionButton { objectName: "pdfOpenDocument"; text: qsTr("Abrir PDF"); enabled: !pdfWorkspace.busy&&page.selectedDocument.state==="available"&&!page.selectedDocument.expired&&page.selectedDocument.isPdf===true; onClicked: pdfWorkspace.showDocument(page.selectedId) }
+                    ActionButton { objectName: "pdfShowFolder"; text: qsTr("Mostrar en carpeta"); enabled: !pdfWorkspace.busy&&page.selectedDocument.state==="available"&&!page.selectedDocument.expired; onClicked: pdfWorkspace.showDocument(page.selectedId,true) }
+                }
+                TextArea { objectName: "pdfDocumentPath"; visible: pdfWorkspace.result.document!==undefined&&pdfWorkspace.result.document.id===page.selectedId&&text.length>0; Layout.fillWidth: true; readOnly: true; selectByMouse: true; text: pdfWorkspace.result.documentPath||""; textFormat: TextEdit.PlainText; wrapMode: TextEdit.WrapAnywhere; color: Theme.muted; background: null }
                 ComboBox { id: operation; Layout.fillWidth: true; model: [qsTr("Combinar PDF (orden de selección)"),qsTr("Dividir / extraer páginas"),qsTr("Reordenar páginas"),qsTr("Girar páginas"),qsTr("Comprimir PDF"),qsTr("Marca de agua"),qsTr("Anotar PDF"),qsTr("Eliminar contenido de una zona"),qsTr("OCR a PDF con texto buscable"),qsTr("Office a PDF"),qsTr("Preparar firmas básicas")] }
                 AppField { id: pages; Layout.fillWidth: true; placeholderText: qsTr("Páginas: 1,3,5-8 · vacío = todas"); visible: operation.currentIndex!==0&&operation.currentIndex<8 }
                 CheckBox { id: separate; text: qsTr("Un PDF por página seleccionada"); visible: operation.currentIndex===1 }
@@ -84,7 +111,7 @@ ColumnLayout {
                     Label { text: qsTr("Arrastra para marcar una zona"); color: Theme.muted; font.pixelSize: Theme.caption }
                 }
                 Item { Layout.fillWidth: true; Layout.preferredHeight: 440; visible: preview.source.toString().length>0; clip: true
-                    Image { id: preview; objectName: "pdfPagePreview"; anchors.fill: parent; fillMode: Image.PreserveAspectFit; source: pdfWorkspace.result.preview?hub.fileUrl(pdfWorkspace.result.preview):""; cache: false; asynchronous: true
+                    Image { id: preview; objectName: "pdfPagePreview"; anchors.fill: parent; fillMode: Image.PreserveAspectFit; source: pdfWorkspace.result.preview&&pdfWorkspace.result.document&&pdfWorkspace.result.document.id===page.selectedId?hub.fileUrl(pdfWorkspace.result.preview):""; cache: false; asynchronous: true
                         Rectangle { id: zone; x: (preview.width-preview.paintedWidth)/2+page.zone[0]*preview.paintedWidth; y: (preview.height-preview.paintedHeight)/2+page.zone[1]*preview.paintedHeight; width: page.zone[2]*preview.paintedWidth; height: page.zone[3]*preview.paintedHeight; color: "#3377cbbb"; border.color: Theme.accent; border.width: 2 }
                         MouseArea { anchors.fill: parent; property real startX: 0; property real startY: 0
                             function point(mouse) {return [Math.max(0,Math.min(1,(mouse.x-(width-preview.paintedWidth)/2)/preview.paintedWidth)),Math.max(0,Math.min(1,(mouse.y-(height-preview.paintedHeight)/2)/preview.paintedHeight))]}

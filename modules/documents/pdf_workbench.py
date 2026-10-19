@@ -2,6 +2,7 @@
 from pathlib import Path
 from io import BytesIO
 import json
+import shutil
 from pdf_store import Store, WARNING, canonical, restore
 from pdf_transform import preflight, checked_reader, transform, rendered_page, office_pdf
 
@@ -34,6 +35,19 @@ def dispatch(request, progress=lambda **_:None):
                 if Path(path).suffix.lower()=='.pdf':row['preflight']=preflight(store.path(row))
                 rows.append(row)
             result={'outputs':rows,'message':f'{len(rows)} originales conservados en tu almacén.'}
+        elif action=='locate':
+            row=store.get(request.get('document'));path=store.path(row)
+            result={'document':row,'documentPath':str(path),'message':'Archivo verificado y disponible en el almacén local.'}
+            if request.get('openPdf') is True:
+                if not row['isPdf']:raise ValueError('Selecciona un PDF para abrirlo en el visor.')
+                if path.suffix.lower()!='.pdf':
+                    checked_reader(path)
+                    reserved=store.reserve('vista-pdf.pdf','preview')
+                    with path.open('rb') as src,reserved[1].open('xb') as dst:shutil.copyfileobj(src,dst)
+                    cached=store.register(reserved,'vista-pdf.pdf','preview',[row['id']])
+                    if cached['sha256']!=row['sha256']:raise ValueError('La copia para el visor no coincide con el documento.')
+                    result['viewerPath']=str(store.path(cached))
+                else:result['viewerPath']=str(path)
         elif action in ('inspect','preview'):
             row=store.get(request.get('document'));path=store.path(row)
             info=preflight(path)
@@ -49,7 +63,7 @@ def dispatch(request, progress=lambda **_:None):
                     reserved=store.reserve('vista-previa.png','preview');image.save(reserved[1],format='PNG')
                 finally:image.close()
                 preview=store.register(reserved,'vista-previa.png','preview',[row['id']],{'page':page})
-                result={'preview':str(store.path(preview)),'inspection':info,'message':f'Página {page}. Las zonas se indican desde la esquina superior izquierda.'}
+                result={'preview':str(store.path(preview)),'inspection':info,'document':row,'documentPath':str(path),'message':f'Página {page}. Las zonas se indican desde la esquina superior izquierda.'}
         elif action=='transform':
             ids=request.get('documents',[])
             if not isinstance(ids,list) or not 1<=len(ids)<=32 or len(set(ids))!=len(ids):raise ValueError('Selecciona documentos distintos para la operación.')

@@ -43,6 +43,20 @@ del Hub incluye los dos primeros; consulta BUILDING.md para prepararlos desde
 fuentes. LibreOffice se configura por separado si se necesita Office a PDF. No
 hay instalación automática de dependencias al abrir la aplicación.
 
+## Encontrar y abrir resultados
+
+Cada operación deja sus resultados en el almacén local indicado en pantalla.
+El primer resultado queda seleccionado y abre una vista previa cuando es PDF.
+**Abrir PDF** utiliza el visor asociado del sistema; **Mostrar en carpeta** abre
+su directorio. Antes de abrir un documento administrado se verifican su hash,
+disponibilidad y caducidad. La ruta completa de la vista previa es seleccionable.
+
+**Exportar copia…** permite elegir una carpeta externa. Al terminar aparece
+**Última copia exportada**, con la ruta completa, **Abrir copia exportada** y
+**Mostrar carpeta de exportación**. Este acceso se conserva al reiniciar
+la aplicación, actualizar el listado o ver otra página. Si la copia se
+movió o borró, se informa del problema y se puede exportar otra.
+
 ## Operaciones y límites
 
 - Combinar: orden de selección de hasta 32 PDF, máximo 400 páginas en total.
@@ -178,3 +192,8 @@ nativo comprueba el motor empaquetado desde C++.
 Referencias técnicas: [pypdf](https://pypdf.readthedocs.io/en/stable/modules/PdfWriter.html),
 [parámetros de LibreOffice](https://help.libreoffice.org/latest/en-US/text/shared/guide/start_parameters.html),
 [configuración oficial de seguridad](https://github.com/LibreOffice/core/blob/master/officecfg/registry/schema/org/openoffice/Office/Common.xcs).
+
+Los nombres largos conservan su extensión. Los PDF de versiones anteriores que
+perdieron esa extensión se reconocen por cabecera; se exportan con `.pdf`. Al
+abrirlos en el visor se crea una copia interna verificada con extensión correcta,
+sin renombrar ni modificar el documento registrado.

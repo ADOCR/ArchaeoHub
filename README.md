@@ -26,7 +26,7 @@ y tablas conservan superficies sólidas.
 
 ## Estado
 
-Versión de desarrollo **0.6.1**. La entrega anterior de referencia es **0.6.0**. La aplicación completa y el instalador han sido
+Versión de desarrollo **0.6.2**. La entrega anterior de referencia es **0.6.1**. La aplicación completa y el instalador han sido
 compilados y probados localmente en **Windows x64**. Linux y macOS son objetivos
 de portabilidad; todavía no se afirma una validación completa allí. La CI propuesta
 comprueba contratos del Core y pruebas Python, no la aplicación completa por SO.

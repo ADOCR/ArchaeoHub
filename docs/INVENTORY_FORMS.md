@@ -104,3 +104,14 @@ sintéticos y PATH de Windows sin Python. Para contrastar los QR usa sólo en QA
 `zxing-cpp==3.1.1`, no añadido al runtime. Su
 [API oficial](https://github.com/zxing-cpp/zxing-cpp/blob/master/wrappers/python/README.md)
 admite imágenes Pillow para decodificar.
+
+## Colores y selección de etiquetas
+
+El color del código y del fondo se elige con muestras visuales o un selector
+personalizado. El código debe ser más oscuro que el fondo y mantener contraste
+mínimo 4,5:1; una combinación inválida deja disponible la selección del envase,
+pero bloquea la exportación hasta corregirla. Restablecer recupera colores legibles.
+Los mismos colores se aplican al PNG, SVG y las hojas imprimibles.
+
+La plantilla de ingreso de material fragmentario incluida en `templates/` tiene
+su guía en [MATERIAL_INTAKE_TEMPLATE.md](MATERIAL_INTAKE_TEMPLATE.md).

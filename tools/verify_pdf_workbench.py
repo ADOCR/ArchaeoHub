@@ -7,7 +7,8 @@ if root.exists() and any(root.iterdir()):raise ValueError('Usa una carpeta nueva
 root.mkdir(parents=True,exist_ok=True);payload=args.payload.resolve();exe=payload/'ArchaeoHub.exe';worker=payload/'modules/documents/engine/DocumentWorker.exe'
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tests'))
 from document_worker_tests import create_pdf,create_docx
-source=root/'Fuentes sintéticas';source.mkdir();pdf=source/'Informe.pdf';create_pdf(pdf,'Synthetic field report: 14 fragments in pit 7.');word=source/'Word.docx';create_docx(word)
+from pdf_store import safe_name
+source=root/'Fuentes sintéticas';source.mkdir();pdf=source/('Informe-'+('nombre-largo-'*9)+'.pdf');create_pdf(pdf,'Synthetic field report: 14 fragments in pit 7.');word=source/'Word.docx';create_docx(word)
 from PIL import Image,ImageDraw,ImageFont
 image=Image.new('RGB',(1400,500),'white');draw=ImageDraw.Draw(image);font=ImageFont.truetype('arial.ttf',52);draw.text((70,100),'INVENTARIO DE PRUEBA',fill='black',font=font);draw.text((70,200),'Fragmentos ceramicos',fill='black',font=font);scan=source/'Escaneo.pdf';image.save(scan,format='PDF');image.close()
 paths=[pdf,word,scan]
@@ -21,10 +22,11 @@ def run(name,action,values):
     result=subprocess.run([str(exe),'--data-dir',str(profile),'--pdf-request',str(request),'--report',str(report)],env=env,capture_output=True,timeout=180)
     value=json.loads(report.read_text(encoding='utf-8'));assert result.returncode==0 and value['ok'],(name,result.returncode,value);return value
 
-imported=run('import','import',{'paths':[str(pdf),str(scan),str(word)]});first=next(r for r in imported['documents'] if r['name']==pdf.name)
+imported=run('import','import',{'paths':[str(pdf),str(scan),str(word)]});first=next(r for r in imported['documents'] if r['name']==safe_name(pdf.name))
 rotated=run('rotate','transform',{'documents':[first['id']],'warningsAccepted':True,'options':{'action':'rotate','angle':90}})
 scanned=next(r for r in imported['documents'] if r['name']==scan.name)
-operations=['import','rotate']
+located=run('locate','locate',{'document':rotated['outputs'][0]['id'],'openPdf':True});assert Path(located['viewerPath']).suffix=='.pdf' and Path(located['documentPath']).is_file()
+operations=['import','rotate','locate']
 for action in ('split','reorder','compress','watermark','annotate','redact'):
     value=run(action,'transform',{'documents':[first['id']],'warningsAccepted':True,'options':{'action':action,'pages':'1','text':'REVISAR PROCEDENCIA','rect':[.1,.3,.8,.1],'regions':[{'page':1,'rect':[0,.05,1,.25]}]}})
     result_path=profile/'pdf-store'/value['outputs'][0]['relative']
@@ -52,7 +54,12 @@ assert any(d['ocrPages'] for d in reading['documents']);assert any('Word' in d['
 ui={}
 for name,theme,width,height in [('pdf-dark','dark',1400,940),('pdf-light','light',1400,940),('pdf-compact','dark',1040,760)]:
     report=root/(name+'.json');result=subprocess.run([str(exe),'--data-dir',str(profile),'--smoke-test','--route','tool/workbench.document-summary','--pdf-tab','yes','--pdf-preview-id',first['id'],'--theme',theme,'--width',str(width),'--height',str(height),'--report',str(report),'--screenshot',str(root/(name+'.png'))],env=env,capture_output=True,timeout=60)
-    value=json.loads(report.read_text(encoding='utf-8'));assert result.returncode==0 and value['ok'] and not value['qmlWarnings'] and value['pdfPreviewReady'],(name,result.returncode,value);ui[name]=value
+    value=json.loads(report.read_text(encoding='utf-8'));assert result.returncode==0 and value['ok'] and not value['qmlWarnings'] and value['pdfPreviewReady'],(name,result.returncode,value)
+    for control in ('pdfOpenDocument','pdfShowFolder','pdfOpenExport'):
+        assert value['pdfAccess'][control]['enabled'],(control,value['pdfAccess'])
+    assert value['pdfAccess']['pdfDocumentPath']['text'].endswith('.pdf')
+    assert value['pdfAccess']['pdfExportPath']['text']==exported['file']
+    ui[name]=value
 assert hashes=={str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
 validation={'ok':True,'syntheticOnly':True,'originalsUnchanged':True,'frozenReadingFormats':[p.suffix for p in paths],'pdfOperations':operations+['ocr','export'],'ui':ui,'hostSha256':hashlib.sha256(exe.read_bytes()).hexdigest(),'workerSha256':hashlib.sha256(worker.read_bytes()).hexdigest()}
 (root/'pdf-validation.json').write_text(json.dumps(validation,indent=2,ensure_ascii=False),encoding='utf-8');print(json.dumps({'ok':True,'uiScenarios':len(ui),'formats':validation['frozenReadingFormats']}))
