@@ -60,6 +60,32 @@ desaparece una sincronización por fila):
 | `summary()` | 1.088 ms | 92 ms |
 | 50 consultas de historial de un registro | 181 ms | 2 ms |
 
+## Cuarta etapa: una sola consulta para la lista de tareas
+
+`TaskService::tasks()` consultaba primero los identificadores y luego, por cada
+tarea, su fila y sus recuentos por separado: `1 + 2N` consultas SQLite. Ahora
+una única consulta con `LEFT JOIN items ... GROUP BY j.id` resuelve la lista
+completa. `task()` (la búsqueda de una sola tarea) usa la misma consulta con
+`WHERE j.id=?`, y ambas comparten la función que construye el mapa de
+resultado, para que sus claves no puedan divergir.
+
+**Equivalencia.** Se montó una base `tasks.sqlite` real con tareas en cola,
+manual en ejecución, completada, parcial (con una fila fallida) y cancelada, y
+se comparó la consulta antigua con la nueva sobre esa misma base, clave por
+clave y tipo por tipo (`QVariant::typeName()`), sin ignorar nada salvo las
+marcas de tiempo. Las cinco tareas coincidieron exactamente.
+
+**Medición** (tareas ya resueltas, 20 elementos cada una, sólo la consulta):
+
+| Tareas | Consulta antigua (1+2N) | Consulta nueva |
+|---|---|---|
+| 200 | 38 ms | 4 ms |
+| 1.000 | 1.187 ms | 20 ms |
+
+Las suites `archaeology.task_service` y `archaeology.controller` siguen en
+verde, incluida la prueba que comprueba que el avance de un lote no dispara
+`recordsChanged`.
+
 ## Tercera etapa: pérdida de transacción durante la importación
 
 El informe de la segunda etapa dejaba sin verificar un riesgo señalado por una

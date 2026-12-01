@@ -62,24 +62,33 @@ void closeDatabase(QSqlDatabase &db) {
     const auto connection = db.connectionName(); db.close(); db = QSqlDatabase();
     QSqlDatabase::removeDatabase(connection);
 }
-QVariantMap task(const QSqlDatabase &db, const QString &id) {
-    auto q = query(db, QStringLiteral("SELECT id,name,operation,state,options,error,created_at,updated_at,recovery_required FROM jobs WHERE id=?"), {id});
-    if (!q.next()) fail(QStringLiteral("La tarea solicitada no existe en este proyecto."));
+// Columnas comunes a task() y tasks(): job seguido de sus recuentos de items,
+// en el mismo orden que la consulta agrupada de ambas. COUNT(i.id) y no
+// COUNT(*): con LEFT JOIN, una tarea sin elementos deja una sola fila con el
+// lado de items en NULL, y COUNT(*) la contaría como un elemento.
+const QLatin1String TaskColumns(
+    "j.id,j.name,j.operation,j.state,j.options,j.error,j.created_at,j.updated_at,j.recovery_required,"
+    "COUNT(i.id),SUM(i.state='completed'),SUM(i.state='failed'),SUM(i.state='cancelled'),SUM(i.state='running')");
+const QLatin1String TaskFromJoin(" FROM jobs j LEFT JOIN items i ON i.task_id=j.id");
+QVariantMap taskFromRow(QSqlQuery &q) {
     const auto options = parsed(q.value(4)).toMap();
     QVariantMap result{{"id", q.value(0)}, {"name", q.value(1)}, {"operation", q.value(2)},
                        {"state", q.value(3)}, {"options", options}, {"error", q.value(5)},
                        {"createdAt", q.value(6)}, {"updatedAt", q.value(7)}, {"recoveryRequired", q.value(8).toBool()},
                        {"responsible", options.value("responsible")}, {"priority", options.value("priority", 0)},
                        {"dueDate", options.value("dueDate")}, {"dependencies", options.value("dependencies", QStringList{})}};
-    q.finish();
-    auto counts = query(db, QStringLiteral("SELECT COUNT(*),SUM(state='completed'),SUM(state='failed'),SUM(state='cancelled'),SUM(state='running') FROM items WHERE task_id=?"), {id});
-    counts.next(); const auto total = counts.value(0).toInt(), completed = counts.value(1).toInt();
-    const auto failed = counts.value(2).toInt(), cancelled = counts.value(3).toInt();
+    const auto total = q.value(9).toInt(), completed = q.value(10).toInt();
+    const auto failed = q.value(11).toInt(), cancelled = q.value(12).toInt();
     result.insert("total", total); result.insert("completed", completed); result.insert("failed", failed);
-    result.insert("cancelled", cancelled); result.insert("running", counts.value(4).toInt());
+    result.insert("cancelled", cancelled); result.insert("running", q.value(13).toInt());
     result.insert("progress", total ? double(completed + failed) / total : 0.0);
     result.insert("settledProgress", total ? double(completed + failed + cancelled) / total : 0.0);
     return result;
+}
+QVariantMap task(const QSqlDatabase &db, const QString &id) {
+    auto q = query(db, QLatin1String("SELECT ") + TaskColumns + TaskFromJoin + QLatin1String(" WHERE j.id=? GROUP BY j.id"), {id});
+    if (!q.next()) fail(QStringLiteral("La tarea solicitada no existe en este proyecto."));
+    return taskFromRow(q);
 }
 struct Interrupted {};
 QByteArray hashFile(const QString &path, const std::atomic_bool &cancelled) {
@@ -264,10 +273,13 @@ TaskService::TaskService(const QString &directory, QObject *parent) : QObject(pa
 TaskService::~TaskService() = default;
 QString TaskService::lastError() const { m_impl->requireThread(); return m_impl->lastError; }
 QVariantList TaskService::tasks() const {
+    // Una sola consulta agrupada en vez de 1+2N: antes, cada tarea listada
+    // repetía la búsqueda de su fila y sus recuentos por separado.
     auto &p = *m_impl; p.requireThread(); QVariantList result;
-    auto q = query(p.db, "SELECT id FROM jobs ORDER BY CAST(json_extract(options,'$.priority') AS INTEGER) DESC,created_at"); QStringList ids;
-    while (q.next()) ids.append(q.value(0).toString()); q.finish();
-    for (const auto &id : ids) result.append(task(p.db, id)); return result;
+    auto q = query(p.db, QLatin1String("SELECT ") + TaskColumns + TaskFromJoin
+        + QLatin1String(" GROUP BY j.id ORDER BY CAST(json_extract(j.options,'$.priority') AS INTEGER) DESC,j.created_at"));
+    while (q.next()) result.append(taskFromRow(q));
+    return result;
 }
 QVariantList TaskService::items(const QString &taskId) const {
     auto &p = *m_impl; p.requireThread(); task(p.db, taskId);
