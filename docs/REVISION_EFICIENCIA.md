@@ -244,11 +244,30 @@ Con esto, cada archivo modificado en esta revisión —`ProjectStore.cpp`,
 `WorkspaceWindow.cpp`, `worker.cpp`, `CoordinateText.cpp`— quedó compilado y
 probado en Windows real, no sólo en este contenedor Linux.
 
+## Séptima etapa: compilación real del Hub completo en Windows
+
+Las etapas anteriores dejaron sin hacer, por falta de Qt 6.8 y del SDK de
+transcripción en este entorno, compilar `ArchaeoHub.exe` (el Hub completo,
+no sólo `ArchaeoWorkspace`) y correr `tools/verify_integrated_archaeology.py`
+contra el ejecutable real. El usuario lo hizo con una compilación real en
+Windows (Qt 6.8.3, MSVC 19.51.36260.0, `WORKBENCH_BUILD_APP=ON`, SDK de
+transcripción y PROJ reales, `WORKBENCH_BUILD_INTEGRATION_TESTS=ON`) y
+reportó el resultado:
+
+- Compilación: exit 0. CTest: 10/10 suites, 0 fallos.
+- `verify_integrated_archaeology.py` contra el `.exe` real: 6/6 escenarios,
+  cero avisos QML.
+- 5 avisos del compilador (`C4458`, variable `data` que oculta un miembro de
+  clase) en `WorkspaceWindow.cpp`, líneas 193, 315, 345, 881 y 895. Se
+  confirmó contra el código fuente original (`a00303a`) que las cinco ya
+  existen ahí, palabra por palabra: preexistentes, ajenas a esta revisión.
+- Una primera ejecución con las tres ramas de esta revisión en simultáneo
+  tuvo fallos por contención de recursos de la máquina (incluido un
+  `archaeology.controller` que superó un límite de 15 s, necesitando ~21,7 s
+  según QTest); la repetición secuencial dio 10/10 en cada rama.
+
 ## Qué sigue pendiente
 
-- Compilar y ejecutar el Hub **completo** (`ArchaeoHub.exe`, no sólo
-  `ArchaeoWorkspace`) y repetir `tools/verify_integrated_archaeology.py` en
-  Windows; eso exige el SDK de transcripción y no se hizo aquí.
 - Los filtros por avance o revisión y la búsqueda recorren el JSON de todos los
   registros (unos 150 ms con 50.000). Si hiciera falta, una migración futura
   podría añadir columnas generadas e índices para esos campos.
