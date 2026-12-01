@@ -12,13 +12,12 @@ ColumnLayout {
     spacing: 12
 
     readonly property bool opened: Boolean(controller.project.id)
-    // Una sola conversión a JavaScript por cambio de registros; los filtros la reutilizan.
+    // Página visible de registros: el filtro y la paginación se resuelven en el almacén.
     readonly property var recordRows: controller.records
-    readonly property var workCounts: {
-        const counts = {}
-        for (const row of recordRows) counts[row.workState] = (counts[row.workState] || 0) + 1
-        return counts
-    }
+    readonly property var workCounts: controller.recordCounts.workState || ({})
+    readonly property int recordTotal: controller.recordPage.total || 0
+    readonly property int recordOffset: controller.recordPage.offset || 0
+    readonly property int recordLimit: controller.recordPage.limit || 200
     property string selectedId: ""
     property string action: ""
     property url sourceFolder
@@ -41,7 +40,9 @@ ColumnLayout {
     readonly property var workNames: [qsTr("Planificado"),qsTr("Ejecutado"),qsTr("Verificado")]
     readonly property var reviewStates: ["pending","flagged","validated","rejected"]
     readonly property var reviewNames: [qsTr("Pendiente"),qsTr("Observado"),qsTr("Validado"),qsTr("Rechazado")]
-    readonly property var selected: page.recordRows.find(row => row.id === selectedId) || ({})
+    // La selección puede quedar fuera de la página visible; entonces se consulta su ficha.
+    readonly property var selected: page.recordRows.find(row => row.id === selectedId)
+        || (selectedId && controller.recordCounts ? controller.recordById(selectedId) : null) || ({})
     readonly property var actor: responsible || controller.project.responsible || ""
     component Field: ColumnLayout {
         property string label: ""
@@ -73,18 +74,31 @@ ColumnLayout {
         target[key] = value
     }
     function mediumPath(id) {
-        const medium = page.recordRows.find(row => row.id === id && row.kind === "medium")
+        const medium = controller.media.find(row => row.id === id)
         if (!medium || !medium.data || !medium.data.path) return ""
         return medium.data.managed ? String(controller.project.directory || "") + "/" + medium.data.path : medium.data.path
     }
-    readonly property var filtered: page.recordRows.filter(row =>
-        (kindFilter.currentIndex === 0 || row.kind === kinds[kindFilter.currentIndex - 1]) &&
-        (stateFilter.currentIndex === 0 || row.workState === workStates[stateFilter.currentIndex - 1]) &&
-        [row.originalId, row.title, row.kind].some(value => String(value || "").toLowerCase().includes(search.text.trim().toLowerCase())))
+    function applyRecordFilter() {
+        controller.setRecordFilter({
+            kind: kindFilter.currentIndex > 0 ? kinds[kindFilter.currentIndex - 1] : "",
+            workState: stateFilter.currentIndex > 0 ? workStates[stateFilter.currentIndex - 1] : "",
+            search: search.text
+        })
+    }
+    // Opciones de padre buscadas en el almacén (máximo 200). El padre actual se
+    // conserva en la lista aunque el texto de búsqueda no lo incluya.
+    function parentChoices(text, excludeId, currentId, contexts, emptyLabel) {
+        const counts = controller.recordCounts
+        const rows = controller.parentOptions(text || "", excludeId || "", contexts)
+        const options = [{id: "", label: emptyLabel}]
+        if (currentId && !rows.some(row => row.id === currentId)) {
+            const current = controller.recordById(currentId)
+            if (current.id) options.push({id: current.id, label: current.originalId + " · " + (current.title || "")})
+        }
+        return options.concat(rows)
+    }
     readonly property var points: {
-        const rows = page.recordRows.filter(row => row.kind === "pit" && row.data &&
-            typeof row.data.longitude === "number" && typeof row.data.latitude === "number")
-        return rows.map(row => ({id: row.id, name: row.originalId, longitude: row.data.longitude, latitude: row.data.latitude}))
+        return controller.mapPoints
                    .concat(controller.layer.map(row => ({name: row.originalId || row.title || "", longitude: row.longitude, latitude: row.latitude})))
                    .filter(row => Number.isFinite(row.longitude) && Number.isFinite(row.latitude))
     }
@@ -124,6 +138,7 @@ ColumnLayout {
         editor.extra = false
         editor.error = ""
         reason.text = row ? "" : qsTr("Registro inicial")
+        parentSearch.text = ""
         editor.open()
     }
 
@@ -195,9 +210,10 @@ ColumnLayout {
             spacing: 8
             RowLayout {
                 Layout.fillWidth: true
-                AppField { id: search; Layout.fillWidth: true; placeholderText: qsTr("Buscar por identificador o título") }
-                ComboBox { id: kindFilter; model: [qsTr("Todos los tipos")].concat(page.kindNames); Layout.preferredWidth: 145 }
-                ComboBox { id: stateFilter; model: [qsTr("Todos los avances")].concat(page.workNames); Layout.preferredWidth: 145 }
+                AppField { id: search; Layout.fillWidth: true; placeholderText: qsTr("Buscar por identificador o título"); onTextChanged: searchDelay.restart() }
+                Timer { id: searchDelay; interval: 250; onTriggered: page.applyRecordFilter() }
+                ComboBox { id: kindFilter; model: [qsTr("Todos los tipos")].concat(page.kindNames); Layout.preferredWidth: 145; onCurrentIndexChanged: page.applyRecordFilter() }
+                ComboBox { id: stateFilter; model: [qsTr("Todos los avances")].concat(page.workNames); Layout.preferredWidth: 145; onCurrentIndexChanged: page.applyRecordFilter() }
             }
             RowLayout {
                 Layout.fillWidth: true
@@ -209,7 +225,7 @@ ColumnLayout {
             }
             ListView {
                 Layout.fillWidth: true; Layout.fillHeight: true; clip: true
-                model: page.filtered
+                model: page.recordRows
                 delegate: ItemDelegate {
                     required property var modelData
                     width: ListView.view.width
@@ -220,6 +236,22 @@ ColumnLayout {
                     onDoubleClicked: page.edit(modelData)
                 }
                 ScrollBar.vertical: ScrollBar {}
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Label {
+                    Layout.fillWidth: true; color: Theme.muted
+                    text: page.recordTotal === 0 ? qsTr("Sin registros con estos filtros")
+                        : qsTr("%1–%2 de %3 registros").arg(page.recordOffset + 1).arg(page.recordOffset + page.recordRows.length).arg(page.recordTotal)
+                }
+                ActionButton {
+                    text: qsTr("Anterior"); variant: "quiet"; enabled: page.recordOffset > 0
+                    onClicked: controller.loadRecordPage(page.recordOffset - page.recordLimit)
+                }
+                ActionButton {
+                    text: qsTr("Siguiente"); variant: "quiet"; enabled: page.recordOffset + page.recordLimit < page.recordTotal
+                    onClicked: controller.loadRecordPage(page.recordOffset + page.recordLimit)
+                }
             }
             RowLayout {
                 Layout.fillWidth: true
@@ -332,6 +364,7 @@ ColumnLayout {
                 page.previewRows = controller.result.rows || []
                 page.importMapping = {}
                 importDialog.error = ""
+                importParentSearch.text = ""; importParent.chosen = ""
                 importDialog.open()
             }
             if (page.action === "import" && !controller.busy && controller.result.acceptedCount !== undefined) {
@@ -385,11 +418,12 @@ ColumnLayout {
                 Label { text: qsTr("Pozo o contexto padre"); color: Theme.body; font.pixelSize: Theme.caption; visible: kind.currentIndex !== 0 }
                 RowLayout {
                     Layout.fillWidth: true; visible: kind.currentIndex !== 0
+                    AppField { id: parentSearch; Layout.preferredWidth: 180; placeholderText: qsTr("Buscar padre") }
                     ComboBox {
                         id: reference; Layout.fillWidth: true
-                        model: [{id:"",label:qsTr("Sin registro padre")}].concat(page.recordRows.filter(row => row.id !== editor.record.id)
-                            .map(row => ({id:row.id,label:row.originalId + " · " + (row.title || "")})))
+                        model: page.parentChoices(parentSearch.text, editor.record.id, parentId.text, true, qsTr("Sin registro padre"))
                         textRole: "label"; valueRole: "id"
+                        onModelChanged: Qt.callLater(page.setChoice, reference, parentId.text)
                         onActivated: parentId.text = currentValue
                     }
                     AppField { id: parentId; visible: false }
@@ -427,7 +461,7 @@ ColumnLayout {
                     Label { text: qsTr("Medio original"); color: Theme.body; font.pixelSize: Theme.caption }
                     ComboBox {
                         id: originalMedium; Layout.fillWidth: true; textRole: "label"; valueRole: "id"
-                        model: [{id:"",label:qsTr("Selecciona el medio original")}].concat(page.recordRows.filter(row => row.kind === "medium").map(row => ({id:row.id,label:row.title || row.originalId})))
+                        model: [{id:"",label:qsTr("Selecciona el medio original")}].concat(controller.media.map(row => ({id:row.id,label:row.title || row.originalId})))
                     }
                     RowLayout {
                         Layout.fillWidth: true
@@ -464,7 +498,7 @@ ColumnLayout {
                     }
                     Label { text: qsTr("Archivos de entrada"); color: Theme.body; font.pixelSize: Theme.caption }
                     Repeater {
-                        model: page.recordRows.filter(row => row.kind === "medium")
+                        model: controller.media
                         delegate: CheckBox {
                             required property var modelData
                             text: modelData.title || modelData.originalId
@@ -570,10 +604,14 @@ ColumnLayout {
                 Label { text: qsTr("Tipo de registros"); color: Theme.body }
                 ComboBox { id: importKind; model: page.kindNames.slice(0,5); Layout.fillWidth: true }
                 Label { text: qsTr("Pozo o contexto padre"); color: Theme.body; visible: importKind.currentIndex !== 0 }
+                AppField { id: importParentSearch; Layout.fillWidth: true; visible: importKind.currentIndex !== 0; placeholderText: qsTr("Buscar pozo o contexto") }
                 ComboBox {
                     id: importParent; Layout.fillWidth: true; visible: importKind.currentIndex !== 0
-                    model: [{id:"",label:qsTr("Selecciona el padre")}].concat(page.recordRows.filter(row => row.kind === "pit" || (importKind.currentIndex > 1 && row.kind === "context")).map(row => ({id:row.id,label:row.originalId + " · " + (row.title || "")})))
+                    property string chosen: ""
+                    model: page.parentChoices(importParentSearch.text, "", chosen, importKind.currentIndex > 1, qsTr("Selecciona el padre"))
                     textRole: "label"; valueRole: "id"
+                    onModelChanged: Qt.callLater(page.setChoice, importParent, chosen)
+                    onActivated: chosen = currentValue
                 }
                 Label { text: qsTr("Columna del identificador original"); color: Theme.body }
                 ComboBox { id: idColumn; Layout.fillWidth: true; model: page.previewColumns }

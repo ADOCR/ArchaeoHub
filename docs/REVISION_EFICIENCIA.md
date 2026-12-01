@@ -60,14 +60,61 @@ desaparece una sincronización por fila):
 | `summary()` | 1.088 ms | 92 ms |
 | 50 consultas de historial de un registro | 181 ms | 2 ms |
 
+## Segunda etapa: carga paginada de registros
+
+La página del Hub recibía la lista completa de registros. Cada cambio la
+convertía a JavaScript y la recorría en filtros, contadores, mapa y selectores
+(con 50.000 registros, solo leerla desde SQLite tardaba 1.073 ms).
+
+| Cambio | Archivo |
+|---|---|
+| `recordPage`, `recordCounts`, `recordReferences` y `mapPoints` resuelven filtro, página, recuentos, medios y mapa en SQL | `core/archaeology/ProjectStore.*` |
+| El controlador mantiene una página de 200 registros con `setRecordFilter`, `loadRecordPage`, `recordById` y `parentOptions`; conserva la página al reabrir el mismo proyecto tras adjuntar, respaldar o importar | `ui/archaeology/ArchaeologyController.*` |
+| La página QML tiene un paginador («1–200 de 451 registros», **Anterior**, **Siguiente**). La búsqueda espera 250 ms antes de consultar y los selectores de padre del editor y de la importación incluyen un campo de búsqueda | `ui/pages/ArchaeologyPage.qml` |
+
+Medición sintética (100 pozos y 50.000 contextos, base en memoria):
+
+| Operación | Tiempo |
+|---|---|
+| `records()` completo (método anterior) | 1.073 ms |
+| Primera página de 200 | 21 ms |
+| Última página | 129 ms |
+| Filtro por avance | 156 ms |
+| Búsqueda de texto | 151 ms |
+| Recuentos | 157 ms |
+| Pozos para el mapa / medios | < 1 ms |
+
+Comprobación:
+
+- Pruebas nuevas del almacén:
+  - filtros y página;
+  - comodines buscados literalmente;
+  - recuentos, referencias y puntos.
+- Pruebas nuevas del controlador:
+  - páginas y límites;
+  - página conservada tras guardar;
+  - filtros y ficha fuera de página;
+  - selector de padre.
+- La página QML real se cargó en Qt 6.4 sin pantalla con 451 registros:
+  - el paginador avanza hasta 401–451 y desactiva los botones en los extremos;
+  - la búsqueda «piso» se aplica tras la espera (45 resultados);
+  - una selección fuera de la página se muestra;
+  - el editor conserva el padre actual entre 202 opciones y lo mantiene al
+    filtrar a 51;
+  - no hubo avisos QML atribuibles a la página.
+
 ## Qué sigue pendiente
 
 - Compilar y ejecutar el Hub completo con Qt 6.8 en Windows x64 y repetir
   `tools/verify_integrated_archaeology.py`; aquí no fue posible.
 - Confirmar el job de CI `archaeology-app` en GitHub Actions: no se ejecutó.
-- `records()` decodifica el JSON de todos los registros en cada recarga; en
-  proyectos de decenas de miles de registros convendría paginar o usar un modelo
-  `QAbstractListModel` con carga incremental.
+- Los filtros por avance o revisión y la búsqueda recorren el JSON de todos los
+  registros (unos 150 ms con 50.000). Si hiciera falta, una migración futura
+  podría añadir columnas generadas e índices para esos campos.
+- La búsqueda no ignora mayúsculas en letras con tilde (limitación de `LIKE`
+  en SQLite).
+- La lista de casillas «Archivos de entrada» de una captura muestra todos los
+  medios del proyecto; con miles de medios necesitaría su propia búsqueda.
 - `TaskService::tasks()` consulta los contadores de cada tarea por separado; una
   consulta agrupada reduciría el coste con muchas tareas.
 - Si SQLite revierte por sí mismo toda la transacción durante una importación

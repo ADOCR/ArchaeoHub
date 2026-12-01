@@ -42,6 +42,25 @@ se conservan. Si cambian la longitud, la latitud o el CRS original, la derivaci�
 previa se retira del registro vigente y queda en el historial. La identidad única es tipo + padre +
 identificador original. Un reintento no crea una segunda copia de ese registro.
 
+## Consulta paginada
+
+`recordPage(filter, offset, limit)` filtra en SQLite por `kind`, `kinds`,
+`workState`, `reviewState`, `parentId`, `excludeId` y `search`, y devuelve la
+página ordenada por tipo, identificador original y UUID junto con el total.
+`search` busca en el identificador original, el título y el código de tipo; los
+caracteres `%` y `_` se buscan literalmente. SQLite sólo ignora mayúsculas en
+ASCII. `recordCounts()` agrupa por avance, revisión y tipo sin decodificar las
+fichas; `recordReferences(kinds)` devuelve campos ligeros (los medios incluyen
+ruta y si son administrados) y `mapPoints()` sólo los pozos con longitud y
+latitud numéricas. `records()` sigue disponible para exportar y para la ficha
+avanzada.
+
+El controlador del Hub mantiene una página de 200 registros (`records`,
+`recordPage`), los recuentos, los medios y los puntos del mapa. El selector de
+padre consulta hasta 200 pozos o contextos con `parentOptions()` y conserva el
+padre actual aunque no coincida con la búsqueda. Una ficha seleccionada fuera de
+la página se obtiene con `recordById()`.
+
 ## Archivos y respaldo
 
 Los adjuntos administrados se copian a `attachments/<UUID>/<nombre>` y se comprueban

@@ -15,6 +15,17 @@ public:
     QVariantMap project() const;
     void updateProject(const QVariantMap &changes, const QString &actor, const QString &reason);
     QVariantList records(const QString &kind = {}, const QString &parentId = {}) const;
+    // Página de registros filtrada en SQL. filter admite kind, workState,
+    // reviewState, parentId, kinds (lista), excludeId y search; devuelve rows,
+    // total, offset y limit.
+    QVariantMap recordPage(const QVariantMap &filter, int offset, int limit) const;
+    // Recuentos por avance, revisión y tipo sin decodificar las fichas.
+    QVariantMap recordCounts() const;
+    // Referencias ligeras (id, kind, parentId, originalId, title y ruta de medios)
+    // para selectores de padre y de medios.
+    QVariantList recordReferences(const QStringList &kinds) const;
+    // Pozos con longitud y latitud numéricas para el mapa integrado.
+    QVariantList mapPoints() const;
     QVariantMap record(const QString &id) const;
     QString saveRecord(const QVariantMap &record, const QString &actor, const QString &reason);
     QVariantList history(const QString &recordId = {}) const;

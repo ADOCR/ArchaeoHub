@@ -185,6 +185,56 @@ private slots:
         store.saveRecord(pit("0008"), "Pruebas", "Después de importar");
         QCOMPARE(store.records("pit").size(), 2);
     }
+    void pagedRecordsFilterInSql() {
+        QTemporaryDir temporary; ProjectStore store(temporary.filePath("project"), true, "Prueba", "Pruebas");
+        auto located = pit("0001"); located["data"] = QVariantMap{{"longitude", -84.1}, {"latitude", 9.9}, {"sourceCrs", "EPSG:4326"}};
+        const auto pitId = store.saveRecord(located, "Pruebas", "Alta");
+        auto textual = pit("0002"); textual["title"] = "Pozo 100%_sur"; store.saveRecord(textual, "Pruebas", "Alta");
+        QVariantList rows;
+        for (int i = 0; i < 25; ++i) rows << QVariantMap{{"originalId", QString("C-%1").arg(i, 3, 10, QChar('0'))}, {"parentId", pitId},
+                                                        {"title", i % 5 ? "Relleno" : "Piso"}, {"workState", i < 10 ? "executed" : "planned"}};
+        QCOMPARE(store.importRows("context", rows, "reject", "Pruebas").value("acceptedCount").toInt(), 25);
+        store.saveRecord({{"kind", "medium"}, {"originalId", "M-1"}, {"parentId", pitId}, {"title", "Foto"}, {"data", QVariantMap{{"path", "attachments/x/foto.jpg"}, {"managed", true}}}}, "Pruebas", "Alta");
+
+        auto page = store.recordPage({{"kind", "context"}}, 0, 10);
+        QCOMPARE(page.value("total").toInt(), 25); QCOMPARE(page.value("rows").toList().size(), 10);
+        QCOMPARE(page.value("rows").toList().first().toMap().value("originalId").toString(), QString("C-000"));
+        page = store.recordPage({{"kind", "context"}}, 20, 10);
+        QCOMPARE(page.value("rows").toList().size(), 5);
+        QCOMPARE(page.value("rows").toList().last().toMap().value("originalId").toString(), QString("C-024"));
+        QCOMPARE(store.recordPage({{"kind", "context"}, {"workState", "executed"}}, 0, 100).value("total").toInt(), 10);
+        QCOMPARE(store.recordPage({{"search", "piso"}}, 0, 100).value("total").toInt(), 5);
+        QCOMPARE(store.recordPage({{"search", "c-01"}}, 0, 100).value("total").toInt(), 10);
+        // Los comodines de LIKE se buscan como texto literal.
+        QCOMPARE(store.recordPage({{"search", "100%_"}}, 0, 100).value("total").toInt(), 1);
+        QCOMPARE(store.recordPage({{"search", "%"}}, 0, 100).value("total").toInt(), 1);
+        QCOMPARE(store.recordPage({{"parentId", pitId}, {"kind", "medium"}}, 0, 100).value("total").toInt(), 1);
+        QCOMPARE(store.recordPage({{"kinds", QStringList{"pit", "medium"}}}, 0, 100).value("total").toInt(), 3);
+        QCOMPARE(store.recordPage({{"kinds", QStringList{"pit"}}, {"excludeId", pitId}}, 0, 100).value("total").toInt(), 1);
+        QVERIFY_EXCEPTION_THROWN(store.recordPage({}, -1, 10), std::exception);
+        QVERIFY_EXCEPTION_THROWN(store.recordPage({}, 0, 0), std::exception);
+
+        const auto counts = store.recordCounts();
+        QCOMPARE(counts.value("total").toInt(), 28);
+        QCOMPARE(counts.value("workState").toMap().value("executed").toInt(), 10);
+        QCOMPARE(counts.value("workState").toMap().value("planned").toInt(), 18);
+        QCOMPARE(counts.value("kind").toMap().value("context").toInt(), 25);
+        QCOMPARE(counts.value("reviewState").toMap().value("pending").toInt(), 28);
+
+        const auto references = store.recordReferences({"pit", "medium"});
+        QCOMPARE(references.size(), 3);
+        QVariantMap medium;
+        for (const auto &entry : references) if (entry.toMap().value("kind") == "medium") medium = entry.toMap();
+        QCOMPARE(medium.value("originalId").toString(), QString("M-1"));
+        QCOMPARE(medium.value("data").toMap().value("path").toString(), QString("attachments/x/foto.jpg"));
+        QVERIFY(medium.value("data").toMap().value("managed").toBool());
+        QVERIFY(store.recordReferences({}).isEmpty());
+
+        const auto points = store.mapPoints();
+        QCOMPARE(points.size(), 1);
+        QCOMPARE(points.first().toMap().value("name").toString(), QString("0001"));
+        QCOMPARE(points.first().toMap().value("latitude").toDouble(), 9.9);
+    }
     void summaryGroupsByWorkAndReview() {
         QTemporaryDir temporary; ProjectStore store(temporary.filePath("project"), true, "Prueba", "Pruebas");
         auto verified = pit("01"); verified["workState"] = "verified"; store.saveRecord(verified, "Pruebas", "Alta");

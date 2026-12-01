@@ -13,7 +13,12 @@ Los proyectos nuevos no convierten ni modifican automáticamente esos inventario
    la carpeta que contiene `project.sqlite`.
 2. **Registros** permite buscar por identificador o título y filtrar por tipo
    y avance. Los indicadores **Planificado**, **Ejecutado** y **Verificado**
-   aplican el filtro de los registros que justifican su recuento.
+   aplican el filtro de los registros que justifican su recuento. La lista
+   muestra 200 registros por página; usa **Anterior** y **Siguiente** y consulta
+   el rango y el total bajo la lista. La búsqueda se aplica al dejar de escribir
+   y no distingue mayúsculas en letras sin tilde (por ejemplo, `piso` encuentra
+   `Piso`, pero `ÁREA` no encuentra `área`). La exportación incluye todos los
+   registros del tipo elegido, no sólo la página visible.
 3. Pulsa **Registrar** o selecciona una fila y pulsa **Editar**. El formulario
    incluye el identificador original, título, relación con otro registro,
    estados de trabajo y revisión, responsable y motivo de la modificación.

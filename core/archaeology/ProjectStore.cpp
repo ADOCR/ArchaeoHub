@@ -285,6 +285,86 @@ QVariantList ProjectStore::records(const QString &kind, const QString &parentId)
     if (!parentId.isEmpty()) { statement += " AND parent_id=?"; values << parentId; }
     auto query = sql(m_db, statement + " ORDER BY kind,original_id,id", values); while (query.next()) result << row(query); return result;
 }
+namespace {
+// Escapa comodines de LIKE para que la búsqueda trate el texto literalmente.
+QString likePattern(const QString &text) {
+    QString escaped = text; escaped.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_");
+    return '%' + escaped + '%';
+}
+}
+QVariantMap ProjectStore::recordPage(const QVariantMap &filter, int offset, int limit) const {
+    if (offset < 0 || limit < 1 || limit > 5000) fail("La página de registros solicitada no es válida.");
+    QString where = " WHERE 1=1"; QVariantList values;
+    const auto kind = filter.value("kind").toString(), work = filter.value("workState").toString();
+    const auto review = filter.value("reviewState").toString(), parent = filter.value("parentId").toString();
+    const auto search = filter.value("search").toString().trimmed();
+    if (!kind.isEmpty()) { where += " AND kind=?"; values << kind; }
+    const auto kindList = filter.value("kinds").toStringList();
+    if (!kindList.isEmpty()) {
+        QStringList marks; for (const auto &entry : kindList) { marks << "?"; values << entry; }
+        where += " AND kind IN (" + marks.join(',') + ")";
+    }
+    const auto excluded = filter.value("excludeId").toString();
+    if (!excluded.isEmpty()) { where += " AND id<>?"; values << excluded; }
+    if (!parent.isEmpty()) { where += " AND parent_id=?"; values << parent; }
+    if (!work.isEmpty()) { where += " AND json_extract(payload,'$.workState')=?"; values << work; }
+    if (!review.isEmpty()) { where += " AND json_extract(payload,'$.reviewState')=?"; values << review; }
+    if (!search.isEmpty()) {
+        // LIKE de SQLite ignora mayúsculas sólo en ASCII; se busca también el texto tal cual.
+        where += " AND (original_id LIKE ? ESCAPE '\\' OR COALESCE(json_extract(payload,'$.title'),'') LIKE ? ESCAPE '\\' OR kind LIKE ? ESCAPE '\\')";
+    }
+    auto bind = [&](const QString &statement) {
+        QSqlQuery query(m_db);
+        if (!query.prepare(statement)) fail("No se pudo preparar la consulta: " + query.lastError().text());
+        int index = 0; for (const auto &value : values) query.bindValue(index++, value);
+        if (!search.isEmpty()) for (int i = 0; i < 3; ++i) query.bindValue(index++, likePattern(search));
+        if (!query.exec()) fail("No se pudo consultar el proyecto: " + query.lastError().text());
+        return query;
+    };
+    QVariantMap result;
+    auto count = bind("SELECT COUNT(*) FROM records" + where); count.next();
+    const int total = count.value(0).toInt(); count.finish();
+    QVariantList rows;
+    auto page = bind("SELECT payload FROM records" + where + QString(" ORDER BY kind,original_id,id LIMIT %1 OFFSET %2").arg(limit).arg(offset));
+    while (page.next()) rows << row(page);
+    result["rows"] = rows; result["total"] = total; result["offset"] = offset; result["limit"] = limit;
+    return result;
+}
+QVariantMap ProjectStore::recordCounts() const {
+    QVariantMap work, review, kinds; int total = 0;
+    for (const auto &state : WorkStates) work[state] = 0;
+    for (const auto &state : ReviewStates) review[state] = 0;
+    for (const auto &kind : RecordKinds) kinds[kind] = 0;
+    auto query = sql(m_db, "SELECT kind,json_extract(payload,'$.workState'),json_extract(payload,'$.reviewState'),COUNT(*) FROM records GROUP BY 1,2,3");
+    while (query.next()) {
+        const int n = query.value(3).toInt(); total += n;
+        for (auto [map, value] : {std::pair{&kinds, query.value(0)}, std::pair{&work, query.value(1)}, std::pair{&review, query.value(2)}})
+            (*map)[value.toString()] = (*map).value(value.toString()).toInt() + n;
+    }
+    return {{"total", total}, {"workState", work}, {"reviewState", review}, {"kind", kinds}};
+}
+QVariantList ProjectStore::recordReferences(const QStringList &kinds) const {
+    QVariantList result; if (kinds.isEmpty()) return result;
+    QStringList marks; QVariantList values;
+    for (const auto &kind : kinds) { marks << "?"; values << kind; }
+    auto query = sql(m_db, "SELECT id,kind,COALESCE(parent_id,''),original_id,COALESCE(json_extract(payload,'$.title'),''),"
+                           "json_extract(payload,'$.data.path'),json_extract(payload,'$.data.managed') FROM records WHERE kind IN ("
+                           + marks.join(',') + ") ORDER BY kind,original_id,id", values);
+    while (query.next()) {
+        QVariantMap item{{"id", query.value(0)}, {"kind", query.value(1)}, {"parentId", query.value(2)}, {"originalId", query.value(3)}, {"title", query.value(4)}};
+        if (item.value("kind") == "medium") item["data"] = QVariantMap{{"path", query.value(5)}, {"managed", query.value(6).toInt() != 0}};
+        result << item;
+    }
+    return result;
+}
+QVariantList ProjectStore::mapPoints() const {
+    QVariantList result;
+    // json_type distingue números de textos; los textos no se dibujan como coordenadas.
+    auto query = sql(m_db, "SELECT id,original_id,json_extract(payload,'$.data.longitude'),json_extract(payload,'$.data.latitude') FROM records "
+                           "WHERE kind='pit' AND json_type(payload,'$.data.longitude') IN ('integer','real') AND json_type(payload,'$.data.latitude') IN ('integer','real') ORDER BY original_id,id");
+    while (query.next()) result << QVariantMap{{"id", query.value(0)}, {"name", query.value(1)}, {"longitude", query.value(2).toDouble()}, {"latitude", query.value(3).toDouble()}};
+    return result;
+}
 QVariantMap ProjectStore::record(const QString &id) const { auto query = sql(m_db, "SELECT payload FROM records WHERE id=?", {id}); return query.next() ? row(query) : QVariantMap{}; }
 QString ProjectStore::saveRecord(const QVariantMap &input, const QString &actor, const QString &reason) {
     requireActor(actor, reason); Transaction transaction(m_db, m_transactionDepth);
