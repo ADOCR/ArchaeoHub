@@ -51,6 +51,24 @@ Rectangle {
             GradientStop { position: 1; color: Theme.glassShade }
         }
     }
+    // Realce que sigue al puntero: franja clara cuya posición sigue la altura del
+    // cursor sobre el panel. Invisible en reposo (opacity 0); sólo responde a la
+    // entrada real del usuario, nunca se anima sola. Se desactiva junto con el
+    // resto del vidrio en modo opaco/alto contraste.
+    HoverHandler { id: pointer; enabled: !Theme.opaque }
+    property real pointerFraction: glass.height > 0
+        ? Math.max(0, Math.min(1, pointer.point.position.y / glass.height)) : .3
+    Behavior on pointerFraction { enabled: Theme.motionMicro > 0; NumberAnimation { duration: 80 } }
+    Rectangle {
+        anchors.fill: parent; radius: glass.radius; visible: !Theme.opaque
+        opacity: pointer.hovered ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: Theme.motionMicro } }
+        gradient: Gradient {
+            GradientStop { position: Math.max(0, glass.pointerFraction - .25); color: "transparent" }
+            GradientStop { position: glass.pointerFraction; color: Theme.glassPointerGlow }
+            GradientStop { position: Math.min(1, glass.pointerFraction + .25); color: "transparent" }
+        }
+    }
     Rectangle {
         anchors.fill: parent; radius: glass.radius; color: "transparent"
         border.color: Theme.opaque ? Theme.strongLine : Theme.glassRim; border.width: 1

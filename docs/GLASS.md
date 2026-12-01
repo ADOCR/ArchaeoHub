@@ -5,6 +5,19 @@ fondo, un tinte translúcido, reflejo vertical, doble borde y sombra suave. Las
 tablas, formularios y áreas de lectura mantienen superficies sólidas. El fondo
 del material es estático y discreto; no hay animaciones decorativas continuas.
 
+## Movimiento funcional (DESIGN.md §22)
+
+`Theme.qml` expone tres duraciones -micro (120 ms), panel (190 ms) y modal
+(210 ms)- en vez de una sola. `CommandPalette` y `NewProjectDialog` entran y
+salen con opacidad y una escala sutil (0.96→1), nunca con rebote ni resorte.
+Cada superficie de vidrio además muestra, sólo mientras el puntero está
+encima, una franja clara que sigue la altura del cursor (`GlassSurface.pointerFraction`).
+No es refracción simulada ni un brillo que se anima solo: en reposo no hay
+ninguna diferencia visual, y responde únicamente a la entrada real del
+usuario, por lo que no es el "glass shimmer" que DESIGN.md pide evitar. Las
+tres cosas respetan "reducir movimiento" (duraciones en 0) y se desactivan
+junto con el resto del vidrio en "reducir transparencia"/alto contraste.
+
 ## Separación de responsabilidades
 
 - `Theme.qml` centraliza colores y preferencias; mantiene referencias a las dos
@@ -27,11 +40,13 @@ implementa refracción física ni reproduce una interfaz propietaria.
 
 ## Accesibilidad y recursos
 
-Reducir transparencia o activar contraste alto desactiva la carga de efectos y
-utiliza superficies opacas. El renderizador software y los backends sin soporte
-conocido también usan esa alternativa. Reducir movimiento sigue disponible y
-el material no añade animaciones. Los cambios de tema y texto ampliado conservan
-la navegación y los controles existentes.
+Reducir transparencia o activar contraste alto desactiva la carga de efectos,
+el realce que sigue al puntero y utiliza superficies opacas. El renderizador
+software y los backends sin soporte conocido también usan esa alternativa.
+Reducir movimiento deja en 0 las tres duraciones de §22 anterior: las
+transiciones de entrada/salida y el seguimiento del puntero quedan
+inmediatos, sin interpolación. Los cambios de tema y texto ampliado
+conservan la navegación y los controles existentes.
 
 Los efectos consumen texturas y tiempo de GPU, aunque la captura esté recortada.
 La comprobación en este equipo usa Direct3D11. No garantiza rendimiento en todos
