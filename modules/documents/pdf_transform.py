@@ -187,13 +187,20 @@ def add_search_text(page, hocr, pixels):
     page[NameObject('/Contents')]=stream
 
 
-def rasterize(path, options, cancelled, progress):
+def rasterize(path, options, cancelled, progress, page_count):
+    action=options['action']
+    # Validaciones que no requieren el motor de rasterización, para que una entrada
+    # inválida falle con su mensaje preciso aunque pypdfium2 no esté preparado.
+    regions=options.get('regions',[])
+    if action=='redact' and not regions:raise ValueError('Marca al menos una zona para eliminar su contenido.')
+    for region in regions:
+        rectangle(region.get('rect'))
+        if type(region.get('page')) is not int or not 1<=region['page']<=page_count:raise ValueError('Página de zona inexistente.')
+    if page_count>MAX_RASTER_PAGES:raise ValueError(f'La rasterización admite hasta {MAX_RASTER_PAGES} páginas por lote.')
     import pypdfium2
     from PIL import ImageDraw
-    action=options['action'];writer=PdfWriter();retained=[]
+    writer=PdfWriter();retained=[]
     document=pypdfium2.PdfDocument(path)
-    if len(document)>MAX_RASTER_PAGES:
-        document.close();raise ValueError(f'La rasterización admite hasta {MAX_RASTER_PAGES} páginas por lote.')
     engine=None
     confidence=[]
     try:
@@ -206,11 +213,6 @@ def rasterize(path, options, cancelled, progress):
             data=runtime_directory()/'tessdata'
             if not all((data/(name+'.traineddata')).is_file() for name in language.split('+')):raise ValueError('Faltan los idiomas OCR locales. Repara la instalación del Hub o prepara el runtime documental.')
             engine=tesserocr.PyTessBaseAPI(path=str(data),lang=language,oem=tesserocr.OEM.LSTM_ONLY)
-        regions=options.get('regions',[])
-        if action=='redact' and not regions:raise ValueError('Marca al menos una zona para eliminar su contenido.')
-        for region in regions:
-            rectangle(region.get('rect'))
-            if type(region.get('page')) is not int or not 1<=region['page']<=len(document):raise ValueError('Página de zona inexistente.')
         for index in range(len(document)):
             if cancelled():raise InterruptedError('Operación cancelada; no se publicó un resultado incompleto.')
             progress(progress=index/len(document),message=f'Procesando página {index+1} de {len(document)}…')
@@ -248,7 +250,7 @@ def transform(paths, options, cancelled=lambda:False, progress=lambda **_:None):
     readers=[checked_reader(path) for path in paths]
     if sum(len(r.pages) for r in readers)>MAX_PAGES:raise ValueError('El lote excede 400 páginas.')
     if action in ('redact','ocr') or (action=='compress' and options.get('quality')=='small'):
-        return [rasterize(paths[0],options,cancelled,progress)]
+        return [rasterize(paths[0],options,cancelled,progress,len(readers[0].pages))]
     count=len(readers[0].pages)
     indices=page_selection(options.get('pages'),count)
     if action=='reorder' and sorted(indices)!=list(range(count)):
