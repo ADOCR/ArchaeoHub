@@ -97,7 +97,7 @@ public:
         if(datum&&a.proj_get_type(datum.get())==PJ_TYPE_DYNAMIC_GEODETIC_REFERENCE_FRAME)throw Failure("crs.epoch_required");
         auto ellipsoid=own(a.proj_get_ellipsoid(context.get(),object.get()));
         const auto originalAxes=axes(object.get());auto normalized=own(a.proj_normalize_for_visualization(context.get(),object.get()));
-        if(!normalized)throw Failure("crs.axes");const auto visualAxes=axes(normalized.get());
+        if(!normalized){throw Failure("crs.axes");}const auto visualAxes=axes(normalized.get());
         if(visualAxes[0].toObject()["direction"]!="east"||visualAxes[1].toObject()["direction"]!="north")throw Failure("crs.axes");
         if(geographic&&std::abs(visualAxes[0].toObject()["factor"].toDouble()-0.017453292519943295)>1e-14)throw Failure("crs.angular_unit");
         double west=0,south=0,east=0,north=0;const char *area=nullptr;
@@ -111,7 +111,7 @@ public:
             {"wkt",string(a.proj_as_wkt(context.get(),object.get(),PJ_WKT2_2019,nullptr))}};
     }
     QJsonObject search(QString query,QString group,int offset){
-        if(query.size()>160)throw Failure("input.query");query=query.trimmed();int count=0;
+        if(query.size()>160){throw Failure("input.query");}query=query.trimmed();int count=0;
         if(group.isEmpty())group=query.isEmpty()?"recommended":"all";
         if(group!="all"&&!crsGroups().contains(group))throw Failure("input.crs_group");
         if(offset<0||offset>100000)throw Failure("input.crs_offset");
@@ -122,20 +122,20 @@ public:
         for(int i=0;i<count;++i){const auto &c=*list[i];if(c.deprecated||(c.type!=PJ_TYPE_GEOGRAPHIC_2D_CRS&&c.type!=PJ_TYPE_PROJECTED_CRS)||string(c.celestial_body_name)!="Earth")continue;
             const auto code=string(c.code),name=string(c.name);bool match=group=="all"||selected.contains(code);
             if(!query.isEmpty())for(const auto &token:query.split(' ',Qt::SkipEmptyParts))if(!name.contains(token,Qt::CaseInsensitive)&&!("EPSG:"+code).contains(token,Qt::CaseInsensitive))match=false;
-            if(!match||seen.contains(code))continue;seen.insert(code);++total;if(total<=offset||rows.size()>=100)continue;
+            if(!match||seen.contains(code)){continue;}seen.insert(code);++total;if(total<=offset||rows.size()>=100)continue;
             rows.append(QJsonObject{{"code","EPSG:"+code},{"name",name},{"geographic",c.type==PJ_TYPE_GEOGRAPHIC_2D_CRS},{"area",string(c.area_name)}});
         }return {{"type","result"},{"ok",true},{"op","search"},{"matches",rows},{"total",total},{"offset",offset},{"limit",100},{"group",group},{"engine",version()}};
     }
     Object transform(PJ *source,PJ *target){
         const char *options[]={"ALLOW_BALLPARK=NO","ONLY_BEST=YES",nullptr};
         auto original=own(a.proj_create_crs_to_crs_from_pj(context.get(),source,target,nullptr,options));
-        if(!original)throw Failure("operation.unavailable");auto normalized=own(a.proj_normalize_for_visualization(context.get(),original.get()));
-        if(!normalized)throw Failure("operation.unavailable");return normalized;
+        if(!original){throw Failure("operation.unavailable");}auto normalized=own(a.proj_normalize_for_visualization(context.get(),original.get()));
+        if(!normalized){throw Failure("operation.unavailable");}return normalized;
     }
     PJ_COORD point(PJ *operation,double x,double y){
         a.proj_errno_reset(operation);PJ_COORD coordinate{};coordinate.v[0]=x;coordinate.v[1]=y;coordinate.v[2]=0;coordinate.v[3]=HUGE_VAL;
         const auto result=a.proj_trans(operation,PJ_FWD,coordinate);
-        if(a.proj_errno(operation)||!std::isfinite(result.v[0])||!std::isfinite(result.v[1]))throw Failure("operation.point_failed");return result;
+        if(a.proj_errno(operation)||!std::isfinite(result.v[0])||!std::isfinite(result.v[1])){throw Failure("operation.point_failed");}return result;
     }
     bool inArea(const QJsonObject &metadata,const PJ_COORD &geographic){
         const auto b=metadata["bbox"].toArray();const double x=geographic.v[0],y=geographic.v[1],epsilon=1e-9;
@@ -184,12 +184,12 @@ public:
         if(inputs.isEmpty()||inputs.size()>10000)throw Failure("input.row_count");
         QJsonArray results,operations;QHash<QString,int> ids;int succeeded=0,failed=0;
         for(qsizetype i=0;i<inputs.size();++i){
-            if(!inputs[i].isObject())throw Failure("input.request");auto row=inputs[i].toObject();row["row"]=i+1;
+            if(!inputs[i].isObject()){throw Failure("input.request");}auto row=inputs[i].toObject();row["row"]=i+1;
             const auto xText=row["x"].toString(),yText=row["y"].toString();const bool angular=sourceInfo["geographic"].toBool();
             const auto x=angular?parseAngle(xText,true,format,decimal[0]):parseNumber(xText,decimal[0]);
             const auto y=angular?parseAngle(yText,false,format,decimal[0]):parseNumber(yText,decimal[0]);
             try{
-                if(!x)throw Failure(x.error);if(!y)throw Failure(y.error);
+                if(!x){throw Failure(x.error);}if(!y)throw Failure(y.error);
                 if(!inArea(sourceInfo,point(sourceToGeo.get(),x.value,y.value)))throw Failure("input.outside_source_area");
                 if(!inArea(targetInfo,point(sourceToTargetGeo.get(),x.value,y.value)))throw Failure("input.outside_target_area");
                 const auto output=point(operation.get(),x.value,y.value);
@@ -217,8 +217,8 @@ int main(int argc,char **argv){
     QCoreApplication app(argc,argv);QCommandLineParser parser;parser.addOption({"engine-dir","Bundled engine directory","path"});parser.process(app);
     try{
         QFile input;if(!input.open(stdin,QIODevice::ReadOnly))throw Failure("input.request");const auto bytes=input.read(8*1024*1024+1);
-        if(bytes.size()>8*1024*1024)throw Failure("input.too_large");QJsonParseError parseError;const auto document=QJsonDocument::fromJson(bytes,&parseError);
-        if(parseError.error!=QJsonParseError::NoError||!document.isObject())throw Failure("input.request");const auto request=document.object();
+        if(bytes.size()>8*1024*1024){throw Failure("input.too_large");}QJsonParseError parseError;const auto document=QJsonDocument::fromJson(bytes,&parseError);
+        if(parseError.error!=QJsonParseError::NoError||!document.isObject()){throw Failure("input.request");}const auto request=document.object();
         if(request["schemaVersion"].toDouble()!=1)throw Failure("input.request");
         const auto directory=parser.isSet("engine-dir")?parser.value("engine-dir"):QDir(app.applicationDirPath()).filePath("modules/coordinates/engine");
         Engine engine(directory);const auto op=request["op"].toString();
@@ -228,7 +228,8 @@ int main(int argc,char **argv){
             publish(engine.search(request["query"].toString(),request["group"].toString(),request["offset"].toInt()));
         }
         else if(op=="describe")publish({{"type","result"},{"ok",true},{"op",op},{"source",engine.info(request["source"].toString())},{"target",engine.info(request["target"].toString())},{"engine",engine.version()}});
-        else if(op=="convert")publish(engine.convert(request));else throw Failure("input.request");return 0;
+        else if(op=="convert"){publish(engine.convert(request));}else{throw Failure("input.request");}
+        return 0;
     }catch(const Failure &failure){publish({{"type","error"},{"ok",false},{"code",failure.code}});return 2;}
     catch(const std::exception &){publish({{"type","error"},{"ok",false},{"code","engine.failure"}});return 3;}
 }

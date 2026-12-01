@@ -7,6 +7,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QtConcurrentRun>
+#include <algorithm>
 #include <stdexcept>
 #include <utility>
 
@@ -25,6 +26,10 @@ bool running(const QVariantList &tasks) {
 }
 
 ArchaeologyController::ArchaeologyController(QObject *parent) : QObject(parent) {
+    // Un lote emite avisos por cada elemento; se agrupan para no saturar la interfaz.
+    m_taskRefresh.setSingleShot(true);
+    m_taskRefresh.setInterval(150);
+    connect(&m_taskRefresh, &QTimer::timeout, this, [this] { refreshTasks(); });
     connect(&m_worker, &QFutureWatcher<QVariantMap>::finished, this, [this] {
         const auto response = m_worker.result();
         m_busy = false;
@@ -32,8 +37,8 @@ ArchaeologyController::ArchaeologyController(QObject *parent) : QObject(parent) 
         if (!reopen.isEmpty() && !open(QUrl::fromLocalFile(reopen), {}, {})) {
             m_result = response;
             m_result.insert("reopenError", m_status);
-            m_project.clear(); m_records.clear(); m_tasks.clear();
-            emit changed();
+            m_project.clear(); m_records.clear(); m_tasks.clear(); m_media.clear(); m_points.clear(); m_counts.clear(); m_offset = 0; m_total = 0;
+            emit projectChanged(); emit recordsChanged(); emit tasksChanged(); emit changed();
             return;
         }
         m_result = response;
@@ -55,14 +60,34 @@ ProjectStore &ArchaeologyController::store() {
 }
 
 void ArchaeologyController::refresh() {
+    refreshRecords();
+    refreshTasks();
+}
+
+void ArchaeologyController::refreshRecords() {
     try {
         auto project = m_store ? m_store->project() : QVariantMap{};
         if (m_store) project.insert("directory", m_store->directory());
-        const auto records = m_store ? m_store->records() : QVariantList{};
-        const auto tasks = m_queue ? m_queue->tasks() : QVariantList{};
-        m_project = project;
-        m_records = records;
-        m_tasks = tasks;
+        QVariantList records, media, points; QVariantMap counts; int total = 0;
+        if (m_store) {
+            auto page = m_store->recordPage(m_filter, m_offset, PageSize);
+            total = page.value("total").toInt();
+            if (m_offset > 0 && m_offset >= total) {
+                // La página quedó vacía tras borrar o filtrar: se muestra la última con datos.
+                m_offset = std::max(0, (total - 1) / PageSize * PageSize);
+                page = m_store->recordPage(m_filter, m_offset, PageSize);
+            }
+            records = page.value("rows").toList();
+            counts = m_store->recordCounts();
+            media = m_store->recordReferences({QStringLiteral("medium")});
+            points = m_store->mapPoints();
+        } else m_offset = 0;
+        // Sólo se notifica lo que cambió: QML conserva selección y desplazamiento.
+        if (project != m_project) { m_project = std::move(project); emit projectChanged(); }
+        if (records != m_records || counts != m_counts || media != m_media || points != m_points || total != m_total) {
+            m_records = std::move(records); m_counts = std::move(counts); m_media = std::move(media);
+            m_points = std::move(points); m_total = total; emit recordsChanged();
+        }
     } catch (const std::exception &error) {
         // Una notificación asíncrona comunica el fallo sin lanzar fuera de Qt.
         m_status = QString::fromUtf8(error.what());
@@ -71,8 +96,69 @@ void ArchaeologyController::refresh() {
     emit changed();
 }
 
+QVariantMap ArchaeologyController::recordPage() const {
+    return {{"offset", m_offset}, {"limit", PageSize}, {"total", m_total}, {"filter", m_filter}};
+}
+
+void ArchaeologyController::setRecordFilter(const QVariantMap &filter) {
+    QVariantMap normalized;
+    for (const auto &key : {QStringLiteral("kind"), QStringLiteral("workState"), QStringLiteral("reviewState"), QStringLiteral("search")}) {
+        const auto value = filter.value(key).toString().trimmed();
+        if (!value.isEmpty()) normalized.insert(key, value);
+    }
+    if (normalized == m_filter && m_offset == 0) return;
+    m_filter = normalized; m_offset = 0;
+    // Una página distinta siempre se notifica, aunque coincidan sus filas.
+    m_total = -1; refreshRecords();
+}
+
+void ArchaeologyController::loadRecordPage(int offset) {
+    const int target = std::clamp(offset, 0, std::max(0, m_total - 1));
+    const int aligned = target / PageSize * PageSize;
+    if (aligned == m_offset) return;
+    m_offset = aligned; m_total = -1; refreshRecords();
+}
+
+QVariantMap ArchaeologyController::recordById(const QString &id) const {
+    if (!m_store || id.isEmpty()) return {};
+    try { return m_store->record(id); } catch (const std::exception &) { return {}; }
+}
+
+QVariantList ArchaeologyController::parentOptions(const QString &search, const QString &excludeId, bool contexts) const {
+    if (!m_store) return {};
+    try {
+        QStringList kinds{QStringLiteral("pit")}; if (contexts) kinds << QStringLiteral("context");
+        QVariantList options;
+        const auto rows = m_store->recordPage({{"kinds", kinds}, {"search", search}, {"excludeId", excludeId}}, 0, PageSize).value("rows").toList();
+        for (const auto &entry : rows) {
+            const auto row = entry.toMap();
+            options << QVariantMap{{"id", row.value("id")}, {"kind", row.value("kind")},
+                                   {"label", row.value("originalId").toString() + QStringLiteral(" · ") + row.value("title").toString()}};
+        }
+        return options;
+    } catch (const std::exception &) { return {}; }
+}
+
+void ArchaeologyController::refreshTasks() {
+    m_taskRefresh.stop();
+    try {
+        auto tasks = m_queue ? m_queue->tasks() : QVariantList{};
+        if (tasks != m_tasks) { m_tasks = std::move(tasks); emit tasksChanged(); }
+    } catch (const std::exception &error) {
+        m_status = QString::fromUtf8(error.what());
+        m_result.insert("error", m_status);
+        emit changed();
+    }
+}
+
+bool ArchaeologyController::tasksRunning() {
+    // Se consulta el estado guardado: el aviso agrupado puede no haber llegado aún.
+    refreshTasks();
+    return running(m_tasks);
+}
+
 bool ArchaeologyController::close() {
-    if (m_busy || running(m_tasks)) {
+    if (m_busy || tasksRunning()) {
         m_status = tr("Termina o cancela las tareas en curso antes de cerrar el proyecto.");
         emit changed();
         return false;
@@ -84,6 +170,7 @@ bool ArchaeologyController::close() {
 }
 
 void ArchaeologyController::releaseProject() {
+    m_taskRefresh.stop();
     m_queue.reset();
     m_store.reset();
 }
@@ -91,7 +178,7 @@ void ArchaeologyController::releaseProject() {
 bool ArchaeologyController::open(const QUrl &folder, const QString &name, const QString &actor) {
     if (m_busy) return false;
     try {
-        if (running(m_tasks)) throw std::runtime_error("Termina o cancela las tareas en curso antes de cambiar de proyecto.");
+        if (tasksRunning()) throw std::runtime_error("Termina o cancela las tareas en curso antes de cambiar de proyecto.");
         auto directory = localPath(folder);
         const auto trimmed = name.trimmed();
         if (!name.isEmpty()) {
@@ -107,8 +194,10 @@ bool ArchaeologyController::open(const QUrl &folder, const QString &name, const 
         auto tasks = std::make_unique<TaskService>(directory);
         m_queue = std::move(tasks);
         m_store = std::move(project);
+        // Reabrir el mismo proyecto tras adjuntar, respaldar o importar conserva la página.
+        if (QFileInfo(m_project.value("directory").toString()).canonicalFilePath() != QFileInfo(directory).canonicalFilePath()) m_offset = 0;
         m_layer.clear(); m_preview.clear(); m_result.clear();
-        connect(m_queue.get(), &TaskService::changed, this, [this] { refresh(); });
+        connect(m_queue.get(), &TaskService::changed, this, [this] { if (!m_taskRefresh.isActive()) m_taskRefresh.start(); });
         connect(m_queue.get(), &TaskService::errorOccurred, this, [this](const QString &error) { m_status = error; emit changed(); });
         m_status = tr("Proyecto abierto.");
         refresh();
@@ -159,7 +248,7 @@ bool ArchaeologyController::execute(const QString &operation, const QVariantMap 
         else if (operation == "attach") {
             const auto path = localPath(options.value("url"));
             const auto managed = options.value("managed", true).toBool();
-            if (running(m_tasks)) throw std::runtime_error("Termina las tareas activas antes de adjuntar el archivo.");
+            if (tasksRunning()) throw std::runtime_error("Termina las tareas activas antes de adjuntar el archivo.");
             m_reopen = database.directory();
             const auto directory = m_reopen;
             releaseProject();
@@ -173,7 +262,7 @@ bool ArchaeologyController::execute(const QString &operation, const QVariantMap 
             const auto name = options.value("name").toString().trimmed();
             if (name.isEmpty() || name == "." || name == ".." || name.contains('/') || name.contains('\\') || name.contains(':'))
                 throw std::runtime_error("Indica un nombre de carpeta nuevo.");
-            if (running(m_tasks)) throw std::runtime_error("Termina las tareas activas antes de respaldar.");
+            if (tasksRunning()) throw std::runtime_error("Termina las tareas activas antes de respaldar.");
             const auto destination = QDir(source).filePath(name);
             m_reopen = database.directory();
             const auto directory = m_reopen;
@@ -215,7 +304,7 @@ bool ArchaeologyController::execute(const QString &operation, const QVariantMap 
                     }
                 }
             }
-            if (running(m_tasks)) throw std::runtime_error("Termina las tareas activas antes de importar.");
+            if (tasksRunning()) throw std::runtime_error("Termina las tareas activas antes de importar.");
             const auto policy = options.value("policy").toString();
             m_reopen = database.directory();
             const auto directory = m_reopen;
@@ -253,7 +342,10 @@ bool ArchaeologyController::execute(const QString &operation, const QVariantMap 
             else if (action == "items") m_result = {{"items", m_queue->items(id)}};
             else throw std::runtime_error("Acción de tarea inválida.");
         } else throw std::runtime_error("Operación inválida.");
-        m_status = tr("Operación completada."); refresh(); return true;
+        m_status = tr("Operación completada.");
+        if (operation == "task") refreshTasks();
+        else if (operation == "save" || operation == "transform") refreshRecords();
+        emit changed(); return true;
     } catch (const std::exception &error) {
         m_status = QString::fromUtf8(error.what()); emit changed(); return false;
     }

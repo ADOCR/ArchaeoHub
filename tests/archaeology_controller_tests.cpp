@@ -178,6 +178,81 @@ private slots:
         QCOMPARE(controller.tasks().first().toMap().value("state").toString(), QString("completed"));
         QVERIFY(controller.close());
     }
+    void recordsArePagedAndFilteredInStore() {
+        QTemporaryDir temporary;
+        const auto directory = temporary.filePath("Proyecto");
+        QString pitId, lastContext;
+        {
+            ProjectStore store(directory, true, "Proyecto", "Persona de prueba");
+            pitId = store.saveRecord(pit(), "Persona de prueba", "Alta");
+            QVariantList rows;
+            for (int i = 0; i < 450; ++i)
+                rows << QVariantMap{{"originalId", QString("C-%1").arg(i, 4, 10, QChar('0'))}, {"parentId", pitId}, {"workState", i % 2 ? "executed" : "planned"}};
+            QCOMPARE(store.importRows("context", rows, "reject", "Persona de prueba").value("acceptedCount").toInt(), 450);
+            lastContext = store.recordPage({{"search", "C-0449"}}, 0, 1).value("rows").toList().first().toMap().value("id").toString();
+        }
+        ArchaeologyController controller;
+        QVERIFY(controller.open(QUrl::fromLocalFile(directory), {}, {}));
+        QCOMPARE(controller.records().size(), ArchaeologyController::PageSize);
+        QCOMPARE(controller.recordPage().value("total").toInt(), 451);
+        QCOMPARE(controller.recordCounts().value("total").toInt(), 451);
+        QCOMPARE(controller.recordCounts().value("workState").toMap().value("executed").toInt(), 225);
+
+        QSignalSpy records(&controller, &ArchaeologyController::recordsChanged);
+        controller.loadRecordPage(400);
+        QCOMPARE(controller.recordPage().value("offset").toInt(), 400);
+        QCOMPARE(controller.records().size(), 51);
+        QCOMPARE(records.count(), 1);
+        controller.loadRecordPage(100000);
+        QCOMPARE(controller.recordPage().value("offset").toInt(), 400);
+        // Guardar en la última página la conserva.
+        QVERIFY(controller.execute("save", request(pit("0008"))));
+        QCOMPARE(controller.recordPage().value("offset").toInt(), 400);
+        QCOMPARE(controller.recordPage().value("total").toInt(), 452);
+
+        controller.setRecordFilter({{"kind", "pit"}});
+        QCOMPARE(controller.recordPage().value("offset").toInt(), 0);
+        QCOMPARE(controller.recordPage().value("total").toInt(), 2);
+        controller.setRecordFilter({{"search", "C-01"}, {"workState", "executed"}});
+        QCOMPARE(controller.recordPage().value("total").toInt(), 50);
+        controller.setRecordFilter({});
+        QCOMPARE(controller.recordPage().value("total").toInt(), 452);
+
+        // La ficha seleccionada se obtiene aunque no esté en la página visible.
+        QCOMPARE(controller.recordById(lastContext).value("originalId").toString(), QString("C-0449"));
+        QVERIFY(controller.recordById("no-existe").isEmpty());
+        const auto parents = controller.parentOptions("C-04", {}, true);
+        QCOMPARE(parents.size(), 50);
+        QCOMPARE(controller.parentOptions({}, {}, false).size(), 2);
+        QCOMPARE(controller.parentOptions({}, pitId, false).size(), 1);
+        QCOMPARE(controller.parentOptions({}, {}, true).size(), ArchaeologyController::PageSize);
+        QVERIFY(controller.close());
+        QVERIFY(controller.records().isEmpty());
+        QCOMPARE(controller.recordPage().value("total").toInt(), 0);
+    }
+    void batchProgressDoesNotReloadRecords() {
+        QTemporaryDir temporary;
+        ArchaeologyController controller;
+        QVERIFY(controller.open(QUrl::fromLocalFile(temporary.path()), "Proyecto", "Persona de prueba"));
+        QVERIFY(controller.execute("save", request(pit())));
+        QVariantList items;
+        for (int i = 0; i < 120; ++i) {
+            const auto path = temporary.filePath(QString("foto-%1.bin").arg(i, 3, 10, QChar('0')));
+            writeSynthetic(path, QByteArray(4096, char('a' + i % 26)));
+            items << QVariantMap{{"path", path}};
+        }
+        QVERIFY(controller.execute("task", {{"action", "enqueue"}, {"name", "Huellas"}, {"type", "hash"}, {"items", items}}));
+        const auto taskId = controller.result().value("taskId").toString();
+        QSignalSpy records(&controller, &ArchaeologyController::recordsChanged);
+        QSignalSpy tasks(&controller, &ArchaeologyController::tasksChanged);
+        QVERIFY(controller.execute("task", {{"action", "start"}, {"id", taskId}}));
+        QTRY_COMPARE_WITH_TIMEOUT(controller.tasks().first().toMap().value("state").toString(), QString("completed"), 15000);
+        QCOMPARE(controller.tasks().first().toMap().value("completed").toInt(), 120);
+        // El avance del lote se agrupa y no reconstruye la lista de registros.
+        QCOMPARE(records.count(), 0);
+        QVERIFY2(tasks.count() < 60, qPrintable(QString::number(tasks.count())));
+        QVERIFY(controller.close());
+    }
 };
 
 QTEST_GUILESS_MAIN(ArchaeologyControllerTests)
