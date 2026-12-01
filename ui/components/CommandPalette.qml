@@ -12,6 +12,7 @@ Popup {
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     background: GlassSurface { popupSurface: true }
     Overlay.modal: Rectangle { color: Theme.scrim }
+    // La entrada/salida (opacidad + escala) la da el estilo ArchaeoHubStyle/Popup.qml o Dialog.qml.
     onOpened: { search.text=""; search.forceActiveFocus(); results.currentIndex=0 }
     function activate() {
         if (results.currentIndex>=0 && results.currentIndex<results.model.length) {

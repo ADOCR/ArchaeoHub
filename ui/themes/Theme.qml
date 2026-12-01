@@ -30,6 +30,9 @@ QtObject {
     readonly property color glassReflection: dark ? Qt.rgba(1,1,1,.12) : Qt.rgba(1,1,1,.48)
     readonly property color glassReflectionEnd: dark ? Qt.rgba(1,1,1,.015) : Qt.rgba(1,1,1,.035)
     readonly property color glassShade: Qt.rgba(0,0,0,dark?.08:.025)
+    // Realce que sigue al cursor sobre una superficie de vidrio (sólo con el puntero
+    // encima; nada se dibuja distinto en reposo). No simula refracción física.
+    readonly property color glassPointerGlow: dark ? Qt.rgba(1,1,1,.22) : Qt.rgba(1,1,1,.62)
     readonly property color glassShadow: Qt.rgba(0,0,0,dark?.45:.22)
     readonly property color materialTop: dark ? "#29433F" : "#CBDFD9"
     readonly property color materialMiddle: dark ? "#25323E" : "#DFE5EC"
@@ -52,6 +55,11 @@ QtObject {
     readonly property int radiusGlass: 22
     readonly property int gap: 8
     readonly property int padding: 24
-    readonly property int motion: preferences.reduceMotion ? 0 : 120
+    // Tres niveles según DESIGN.md §22: micro-estado, transición de panel y modal/popover.
+    // motion se conserva como alias de motionMicro para no romper usos existentes.
+    readonly property int motionMicro: preferences.reduceMotion ? 0 : 120
+    readonly property int motionPanel: preferences.reduceMotion ? 0 : 190
+    readonly property int motionModal: preferences.reduceMotion ? 0 : 210
+    readonly property int motion: motionMicro
     readonly property string mono: Qt.platform.os === "windows" ? "Cascadia Mono" : Qt.platform.os === "osx" ? "Menlo" : "monospace"
 }

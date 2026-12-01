@@ -11,6 +11,7 @@ Dialog {
     property url parentFolder: ""
     onOpened: projectName.forceActiveFocus()
     background: GlassSurface { popupSurface: true }
+    // La entrada/salida (opacidad + escala) la da el estilo ArchaeoHubStyle/Dialog.qml.
     header: Label {
         text: dialog.title; textFormat: Text.PlainText; color: Theme.ink
         font.pixelSize: Theme.bodySize; font.weight: Font.DemiBold
