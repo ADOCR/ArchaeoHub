@@ -11,5 +11,6 @@ inline const QStringList WorkStates{"planned", "executed", "verified"};
 inline const QStringList ReviewStates{"pending", "flagged", "validated", "rejected"};
 inline const QStringList ProcessingStates{"queued", "running", "completed", "partial", "failed", "cancelled"};
 inline const QString DefaultTimeZone = "America/Costa_Rica";
-inline constexpr int ProjectSchemaVersion = 1;
+// Versión 2: índices de historial y relaciones (migración automática desde 1).
+inline constexpr int ProjectSchemaVersion = 2;
 }

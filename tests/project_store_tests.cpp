@@ -3,6 +3,9 @@
 #include <QFile>
 #include <QDir>
 #include <QLockFile>
+#include <QSqlDatabase>
+#include <QSqlError>
+#include <QSqlQuery>
 #include "core/archaeology/ProjectStore.h"
 using namespace workbench::archaeology;
 
@@ -164,6 +167,83 @@ private slots:
         store.updateProject(project, "Persona", "Preferencias sintéticas"); QVERIFY(store.project().value("demo").toBool());
         QCOMPARE(store.project().value("timeZone").toString(), QString("Etc/UTC"));
         QVERIFY_EXCEPTION_THROWN(store.updateProject(project, "Persona", "Versión obsoleta"), std::exception);
+    }
+    void importIsOneTransactionWithPerRowRollback() {
+        QTemporaryDir temporary; ProjectStore store(temporary.filePath("project"), true, "Prueba", "Pruebas");
+        const auto pitId = store.saveRecord(pit(), "Pruebas", "Alta");
+        const QVariantList rows{
+            QVariantMap{{"originalId", "001"}, {"parentId", pitId}},
+            QVariantMap{{"originalId", "002"}, {"parentId", pitId}, {"data", QVariantMap{{"depthTop", 10}, {"depthBottom", 5}, {"depthUnit", "cm"}}}},
+            QVariantMap{{"originalId", "003"}, {"parentId", pitId}}};
+        const auto historyBefore = store.history().size();
+        const auto result = store.importRows("context", rows, "reject", "Pruebas");
+        QCOMPARE(result.value("acceptedCount").toInt(), 2); QCOMPARE(result.value("rejectedCount").toInt(), 1);
+        QCOMPARE(result.value("rejected").toList().first().toMap().value("row").toInt(), 2);
+        // La fila rechazada no deja registro ni historial; las aceptadas sí.
+        QCOMPARE(store.records("context").size(), 2); QCOMPARE(store.history().size(), historyBefore + 2);
+        // La base vuelve a modo normal: un guardado posterior se confirma por sí mismo.
+        store.saveRecord(pit("0008"), "Pruebas", "Después de importar");
+        QCOMPARE(store.records("pit").size(), 2);
+    }
+    void summaryGroupsByWorkAndReview() {
+        QTemporaryDir temporary; ProjectStore store(temporary.filePath("project"), true, "Prueba", "Pruebas");
+        auto verified = pit("01"); verified["workState"] = "verified"; store.saveRecord(verified, "Pruebas", "Alta");
+        store.saveRecord(pit("02"), "Pruebas", "Alta");
+        const auto summary = store.summary();
+        QCOMPARE(summary.value("total").toInt(), 2); QCOMPARE(summary.value("verified").toInt(), 1);
+        QCOMPARE(summary.value("planned").toInt(), 1); QCOMPARE(summary.value("pending").toInt(), 2);
+        QCOMPARE(summary.value("validated").toInt(), 0);
+        QCOMPARE(summary.value("records").toMap().value("pending").toList().size(), 2);
+    }
+    void migratesVersionOneWithVerifiedCopy() {
+        QTemporaryDir temporary; const auto path = temporary.filePath("project"); QString pitId;
+        {
+            ProjectStore store(path, true, "Prueba", "Pruebas");
+            QCOMPARE(store.project().value("schemaVersion").toInt(), ProjectSchemaVersion);
+            pitId = store.saveRecord(pit(), "Pruebas", "Alta");
+        }
+        {
+            // Se reconstruye una base 1 tal como la creaba ArchaeoHub 0.7.1.
+            auto db = QSqlDatabase::addDatabase("QSQLITE", "downgrade"); db.setDatabaseName(QDir(path).filePath("project.sqlite")); QVERIFY(db.open());
+            QSqlQuery q(db);
+            for (const auto &statement : {"DROP INDEX history_record", "DROP INDEX records_parent", "DROP INDEX record_links_target", "PRAGMA user_version=1"}) QVERIFY2(q.exec(statement), qPrintable(q.lastError().text()));
+            q.finish(); db.close();
+        }
+        QSqlDatabase::removeDatabase("downgrade");
+        {
+            ProjectStore migrated(path);
+            QCOMPARE(migrated.record(pitId).value("originalId").toString(), QString("0007"));
+            QCOMPARE(migrated.project().value("schemaVersion").toInt(), ProjectSchemaVersion);
+            const auto history = migrated.history(migrated.project().value("id").toString());
+            QCOMPARE(history.last().toMap().value("actor").toString(), QString("ArchaeoHub"));
+            QVERIFY(history.last().toMap().value("reason").toString().contains("Migración del esquema 1 a 2"));
+            const auto copies = QDir(QDir(path).filePath("migrations")).entryList({"project-v1-*.sqlite"}, QDir::Files);
+            QCOMPARE(copies.size(), 1);
+            QVERIFY(migrated.history(pitId).size() == 1);
+        }
+        {
+            // La copia previa conserva el esquema 1 y sus datos.
+            const auto copy = QDir(QDir(path).filePath("migrations")).entryInfoList({"*.sqlite"}).first().absoluteFilePath();
+            auto db = QSqlDatabase::addDatabase("QSQLITE", "copy"); db.setDatabaseName(copy); QVERIFY(db.open());
+            QSqlQuery q(db); QVERIFY(q.exec("PRAGMA user_version")); QVERIFY(q.next()); QCOMPARE(q.value(0).toInt(), 1);
+            QVERIFY(q.exec("SELECT COUNT(*) FROM records")); QVERIFY(q.next()); QCOMPARE(q.value(0).toInt(), 1);
+            q.finish(); db.close();
+        }
+        QSqlDatabase::removeDatabase("copy");
+        // Reabrir no repite la migración.
+        { ProjectStore again(path); }
+        QCOMPARE(QDir(QDir(path).filePath("migrations")).entryList(QDir::Files).size(), 1);
+    }
+    void refusesNewerSchemaWithoutChanges() {
+        QTemporaryDir temporary; const auto path = temporary.filePath("project");
+        { ProjectStore store(path, true, "Prueba", "Pruebas"); }
+        {
+            auto db = QSqlDatabase::addDatabase("QSQLITE", "future"); db.setDatabaseName(QDir(path).filePath("project.sqlite")); QVERIFY(db.open());
+            QSqlQuery q(db); QVERIFY(q.exec(QString("PRAGMA user_version=%1").arg(ProjectSchemaVersion + 1))); q.finish(); db.close();
+        }
+        QSqlDatabase::removeDatabase("future");
+        QVERIFY_EXCEPTION_THROWN(ProjectStore store(path), std::exception);
+        QVERIFY(!QFileInfo::exists(QDir(path).filePath("migrations")));
     }
 };
 QTEST_GUILESS_MAIN(ProjectStoreTests)

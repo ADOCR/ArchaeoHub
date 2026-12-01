@@ -3,6 +3,7 @@
 #include <QDateTime>
 #include <QDirIterator>
 #include <QFile>
+#include <QHash>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -49,6 +50,55 @@ void closeDatabase(QSqlDatabase &db) {
 void begin(const QSqlDatabase &db) { sql(db, "BEGIN IMMEDIATE"); }
 void commit(const QSqlDatabase &db) { sql(db, "COMMIT"); }
 void rollback(const QSqlDatabase &db) { QSqlQuery query(db); query.exec("ROLLBACK"); }
+// Transacción anidable. La externa bloquea la base con BEGIN IMMEDIATE; las
+// internas usan SAVEPOINT, de modo que una fila rechazada en una importación se
+// revierte sin deshacer las filas aceptadas. Sin commit(), el destructor revierte.
+class Transaction {
+public:
+    Transaction(const QSqlDatabase &db, int &depth)
+        : m_db(db), m_depth(depth), m_name(QStringLiteral("nested_%1").arg(depth)) {
+        sql(m_db, m_depth == 0 ? QStringLiteral("BEGIN IMMEDIATE") : QStringLiteral("SAVEPOINT ") + m_name);
+        ++m_depth;
+    }
+    Transaction(const Transaction &) = delete;
+    Transaction &operator=(const Transaction &) = delete;
+    ~Transaction() {
+        if (m_finished) return;
+        --m_depth; QSqlQuery query(m_db);
+        if (m_depth == 0) query.exec(QStringLiteral("ROLLBACK"));
+        else { query.exec(QStringLiteral("ROLLBACK TO ") + m_name); query.exec(QStringLiteral("RELEASE ") + m_name); }
+    }
+    void commit() {
+        sql(m_db, m_depth == 1 ? QStringLiteral("COMMIT") : QStringLiteral("RELEASE ") + m_name);
+        --m_depth; m_finished = true;
+    }
+private:
+    QSqlDatabase m_db;
+    int &m_depth;
+    QString m_name;
+    bool m_finished = false;
+};
+// Migraciones versionadas. Cada paso lleva la base desde to-1 hasta to; sólo se
+// añaden pasos nuevos al final y nunca se modifican los ya publicados.
+struct Migration {
+    int to;
+    const char *description;
+    QStringList statements;
+};
+const QList<Migration> &migrations() {
+    static const QList<Migration> steps{
+        {2, "índices de historial, registros hijos y vínculos inversos",
+         {"CREATE INDEX IF NOT EXISTS history_record ON history(record_id,sequence)",
+          "CREATE INDEX IF NOT EXISTS records_parent ON records(parent_id)",
+          "CREATE INDEX IF NOT EXISTS record_links_target ON record_links(target_id)"}},
+    };
+    return steps;
+}
+void applyMigrationStatements(const QSqlDatabase &db, int from) {
+    for (const auto &step : migrations())
+        if (step.to > from)
+            for (const auto &statement : step.statements) sql(db, statement);
+}
 bool exists(const QVariantMap &data, const QString &key) { return data.contains(key) && data.value(key).isValid() && !data.value(key).isNull(); }
 double number(const QVariantMap &data, const QString &key) {
     bool ok = false; const double value = data.value(key).toDouble(&ok);
@@ -170,30 +220,64 @@ ProjectStore::ProjectStore(const QString &directory, bool create, const QString 
                 QVariantMap meta{{"id", id}, {"name", name.trimmed()}, {"responsible", responsible.trimmed()}, {"timeZone", DefaultTimeZone}, {"demo", false}, {"schemaVersion", ProjectSchemaVersion}, {"revision", 1}, {"createdAt", date}, {"updatedAt", date}, {"updatedBy", responsible.trimmed()}};
                 sql(m_db, "INSERT INTO project VALUES(?,?)", {id, encode(meta)});
                 audit(m_db, id, {}, meta, responsible, "Creación del proyecto");
-                sql(m_db, QString("PRAGMA application_id=%1").arg(ApplicationId)); sql(m_db, "PRAGMA user_version=1"); commit(m_db);
+                // Un proyecto nuevo nace con el esquema vigente, sin copias de migración.
+                applyMigrationStatements(m_db, 1);
+                sql(m_db, QString("PRAGMA application_id=%1").arg(ApplicationId));
+                sql(m_db, QString("PRAGMA user_version=%1").arg(ProjectSchemaVersion)); commit(m_db);
             } catch (...) { rollback(m_db); throw; }
         }
         auto version = sql(m_db, "PRAGMA user_version"); version.next(); const int schema = version.value(0).toInt(); version.finish();
         auto appId = sql(m_db, "PRAGMA application_id"); appId.next(); const int identity = appId.value(0).toInt(); appId.finish();
-        if (identity != ApplicationId || schema != ProjectSchemaVersion) fail("La versión o identidad de la base no es compatible; se conservaron sus datos.");
-        checkDatabase(m_db); sql(m_db, "PRAGMA journal_mode=WAL"); sql(m_db, "PRAGMA synchronous=FULL");
+        if (identity != ApplicationId || schema < 1) fail("La versión o identidad de la base no es compatible; se conservaron sus datos.");
+        if (schema > ProjectSchemaVersion) fail("El proyecto pertenece a una versión más reciente de ArchaeoHub; se conservaron sus datos sin cambios.");
+        checkDatabase(m_db);
+        if (schema < ProjectSchemaVersion) migrate(schema);
+        sql(m_db, "PRAGMA journal_mode=WAL"); sql(m_db, "PRAGMA synchronous=FULL");
         if (!QDir().mkpath(QDir(m_directory).filePath("attachments"))) fail("No se pudo preparar la carpeta de adjuntos.");
     } catch (...) { closeDatabase(m_db); throw; }
 }
 ProjectStore::~ProjectStore() { closeDatabase(m_db); }
+void ProjectStore::migrate(int from) {
+    // Antes de migrar se conserva una instantánea verificable de la versión anterior.
+    const auto folder = QDir(m_directory).filePath("migrations");
+    if (!QDir().mkpath(folder)) fail("No se pudo preparar la carpeta de copias previas a la migración.");
+    const auto copy = QDir(folder).filePath(QStringLiteral("project-v%1-%2.sqlite").arg(from)
+        .arg(QDateTime::currentDateTimeUtc().toString("yyyyMMddTHHmmsszzzZ")));
+    if (QFileInfo::exists(copy)) fail("Ya existe una copia previa con el mismo nombre; vuelva a intentarlo.");
+    snapshot(m_db, copy);
+    {
+        auto connection = QSqlDatabase::addDatabase("QSQLITE", "archaeology-migration-" + uuid());
+        connection.setConnectOptions("QSQLITE_OPEN_READONLY"); connection.setDatabaseName(copy);
+        try { if (!connection.open()) fail("No se pudo comprobar la copia previa a la migración."); checkDatabase(connection); }
+        catch (...) { closeDatabase(connection); throw; } closeDatabase(connection);
+    }
+    Transaction transaction(m_db, m_transactionDepth);
+    QStringList applied;
+    for (const auto &step : migrations())
+        if (step.to > from) { for (const auto &statement : step.statements) sql(m_db, statement); applied << QString::fromUtf8(step.description); }
+    const auto old = project(); auto updated = old;
+    updated["schemaVersion"] = ProjectSchemaVersion; updated["revision"] = old.value("revision").toInt() + 1; updated["updatedAt"] = stamp();
+    sql(m_db, "UPDATE project SET metadata=? WHERE id=?", {encode(updated), old.value("id")});
+    audit(m_db, old.value("id").toString(), old, updated, "ArchaeoHub",
+          QStringLiteral("Migración del esquema %1 a %2: %3. Copia previa: migrations/%4")
+              .arg(from).arg(ProjectSchemaVersion).arg(applied.join("; "), QFileInfo(copy).fileName()));
+    sql(m_db, QString("PRAGMA user_version=%1").arg(ProjectSchemaVersion));
+    transaction.commit();
+    checkDatabase(m_db);
+}
 QString ProjectStore::directory() const { return m_directory; }
 QVariantMap ProjectStore::project() const { auto query = sql(m_db, "SELECT metadata FROM project"); if (!query.next()) fail("No se encontró la ficha del proyecto."); return row(query); }
 void ProjectStore::updateProject(const QVariantMap &changes, const QString &actor, const QString &reason) {
-    requireActor(actor, reason); begin(m_db);
-    try {
+    requireActor(actor, reason); Transaction transaction(m_db, m_transactionDepth);
+    {
         const auto old = project(); auto updated = old;
         if (changes.value("revision").toInt() != old.value("revision").toInt()) fail("El proyecto cambió desde su lectura. Actualice la ficha antes de guardar.");
         for (const auto &key : {QString("name"), QString("responsible"), QString("timeZone"), QString("demo")}) if (changes.contains(key)) updated[key] = changes.value(key);
         if (updated.value("name").toString().trimmed().isEmpty() || updated.value("responsible").toString().trimmed().isEmpty()) fail("El nombre y responsable del proyecto son obligatorios.");
         if (!QTimeZone(updated.value("timeZone").toString().toUtf8()).isValid()) fail("La zona horaria indicada no es válida.");
         updated["revision"] = old.value("revision").toInt() + 1; updated["updatedAt"] = stamp(); updated["updatedBy"] = actor.trimmed();
-        sql(m_db, "UPDATE project SET metadata=? WHERE id=?", {encode(updated), old.value("id")}); audit(m_db, old.value("id").toString(), old, updated, actor, reason); commit(m_db);
-    } catch (...) { rollback(m_db); throw; }
+        sql(m_db, "UPDATE project SET metadata=? WHERE id=?", {encode(updated), old.value("id")}); audit(m_db, old.value("id").toString(), old, updated, actor, reason); transaction.commit();
+    }
 }
 QVariantList ProjectStore::records(const QString &kind, const QString &parentId) const {
     QVariantList result, values; QString statement = "SELECT payload FROM records WHERE 1=1";
@@ -203,8 +287,8 @@ QVariantList ProjectStore::records(const QString &kind, const QString &parentId)
 }
 QVariantMap ProjectStore::record(const QString &id) const { auto query = sql(m_db, "SELECT payload FROM records WHERE id=?", {id}); return query.next() ? row(query) : QVariantMap{}; }
 QString ProjectStore::saveRecord(const QVariantMap &input, const QString &actor, const QString &reason) {
-    requireActor(actor, reason); begin(m_db);
-    try {
+    requireActor(actor, reason); Transaction transaction(m_db, m_transactionDepth);
+    {
         const auto suppliedId = input.value("id").toString(); const auto old = suppliedId.isEmpty() ? QVariantMap{} : record(suppliedId);
         if (!suppliedId.isEmpty() && old.isEmpty()) fail("El registro solicitado no existe.");
         auto value = old; for (auto it = input.begin(); it != input.end(); ++it) value[it.key()] = it.value();
@@ -271,8 +355,8 @@ QString ProjectStore::saveRecord(const QVariantMap &input, const QString &actor,
             {id, kind, parentValue, value.value("originalId"), encode(value), value.value("revision")});
         sql(m_db, "DELETE FROM record_links WHERE record_id=?", {id});
         for (const auto &link : links) sql(m_db, "INSERT INTO record_links VALUES(?,?)", {id, link});
-        audit(m_db, id, old, value, actor, reason); commit(m_db); return id;
-    } catch (...) { rollback(m_db); throw; }
+        audit(m_db, id, old, value, actor, reason); transaction.commit(); return id;
+    }
 }
 QVariantList ProjectStore::history(const QString &recordId) const {
     QVariantList result; auto query = sql(m_db, "SELECT sequence,record_id,before_json,after_json,actor,reason,changed_at FROM history" + QString(recordId.isEmpty() ? "" : " WHERE record_id=?") + " ORDER BY sequence", recordId.isEmpty() ? QVariantList{} : QVariantList{recordId});
@@ -282,6 +366,9 @@ QVariantMap ProjectStore::importRows(const QString &kind, const QVariantList &ro
     requireActor(actor, "Importación");
     if (!QStringList{"reject", "skip", "update"}.contains(policy)) fail("Seleccione una resolución de conflictos: reject, skip o update.");
     QVariantList accepted, rejected, pending; int index = 0;
+    // Una sola transacción para toda la tabla: cada fila usa su propio SAVEPOINT.
+    // Si la aplicación se interrumpe, no queda una importación a medias.
+    Transaction transaction(m_db, m_transactionDepth);
     for (const auto &entry : rows) {
         ++index; auto incoming = entry.toMap(); incoming["kind"] = kind;
         const int sourceRow = incoming.value("_row", index).toInt();
@@ -324,12 +411,20 @@ QVariantMap ProjectStore::importRows(const QString &kind, const QVariantList &ro
             accepted << QVariantMap{{"row", sourceRow}, {"record", record(id)}};
         } catch (const std::exception &error) { rejected << QVariantMap{{"row", sourceRow}, {"reason", QString::fromUtf8(error.what())}, {"record", incoming}}; }
     }
+    transaction.commit();
     return {{"accepted", accepted}, {"rejected", rejected}, {"pending", pending}, {"acceptedCount", accepted.size()}, {"rejectedCount", rejected.size()}, {"pendingCount", pending.size()}};
 }
 QVariantMap ProjectStore::summary() const {
-    QVariantMap result; QVariantMap evidence; const auto all = records(); result["total"] = all.size(); evidence["total"] = all;
-    for (const auto &state : WorkStates + ReviewStates) { result[state] = 0; evidence[state] = QVariantList{}; }
-    for (const auto &item : all) { const auto record = item.toMap(); for (const auto &key : {QString("workState"), QString("reviewState")}) { const auto state = record.value(key).toString(); result[state] = result.value(state).toInt() + 1; auto list = evidence.value(state).toList(); list << item; evidence[state] = list; } }
+    // Se agrupa en listas locales para evitar copiar cada lista en cada registro.
+    QVariantMap result; const auto all = records(); result["total"] = all.size();
+    QHash<QString, QVariantList> groups;
+    for (const auto &state : WorkStates + ReviewStates) groups[state];
+    for (const auto &item : all) {
+        const auto record = item.toMap();
+        for (const auto &key : {QStringLiteral("workState"), QStringLiteral("reviewState")}) groups[record.value(key).toString()].append(item);
+    }
+    QVariantMap evidence; evidence["total"] = all;
+    for (auto it = groups.cbegin(); it != groups.cend(); ++it) { result[it.key()] = it.value().size(); evidence[it.key()] = it.value(); }
     result["records"] = evidence; return result;
 }
 QString ProjectStore::attachFile(const QString &parentId, const QString &path, bool managed, const QString &actor) {

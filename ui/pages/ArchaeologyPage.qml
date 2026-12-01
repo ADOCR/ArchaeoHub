@@ -12,6 +12,13 @@ ColumnLayout {
     spacing: 12
 
     readonly property bool opened: Boolean(controller.project.id)
+    // Una sola conversión a JavaScript por cambio de registros; los filtros la reutilizan.
+    readonly property var recordRows: controller.records
+    readonly property var workCounts: {
+        const counts = {}
+        for (const row of recordRows) counts[row.workState] = (counts[row.workState] || 0) + 1
+        return counts
+    }
     property string selectedId: ""
     property string action: ""
     property url sourceFolder
@@ -34,7 +41,7 @@ ColumnLayout {
     readonly property var workNames: [qsTr("Planificado"),qsTr("Ejecutado"),qsTr("Verificado")]
     readonly property var reviewStates: ["pending","flagged","validated","rejected"]
     readonly property var reviewNames: [qsTr("Pendiente"),qsTr("Observado"),qsTr("Validado"),qsTr("Rechazado")]
-    readonly property var selected: controller.records.find(row => row.id === selectedId) || ({})
+    readonly property var selected: page.recordRows.find(row => row.id === selectedId) || ({})
     readonly property var actor: responsible || controller.project.responsible || ""
     component Field: ColumnLayout {
         property string label: ""
@@ -66,16 +73,16 @@ ColumnLayout {
         target[key] = value
     }
     function mediumPath(id) {
-        const medium = controller.records.find(row => row.id === id && row.kind === "medium")
+        const medium = page.recordRows.find(row => row.id === id && row.kind === "medium")
         if (!medium || !medium.data || !medium.data.path) return ""
         return medium.data.managed ? String(controller.project.directory || "") + "/" + medium.data.path : medium.data.path
     }
-    readonly property var filtered: controller.records.filter(row =>
+    readonly property var filtered: page.recordRows.filter(row =>
         (kindFilter.currentIndex === 0 || row.kind === kinds[kindFilter.currentIndex - 1]) &&
         (stateFilter.currentIndex === 0 || row.workState === workStates[stateFilter.currentIndex - 1]) &&
         [row.originalId, row.title, row.kind].some(value => String(value || "").toLowerCase().includes(search.text.trim().toLowerCase())))
     readonly property var points: {
-        const rows = controller.records.filter(row => row.kind === "pit" && row.data &&
+        const rows = page.recordRows.filter(row => row.kind === "pit" && row.data &&
             typeof row.data.longitude === "number" && typeof row.data.latitude === "number")
         return rows.map(row => ({id: row.id, name: row.originalId, longitude: row.data.longitude, latitude: row.data.latitude}))
                    .concat(controller.layer.map(row => ({name: row.originalId || row.title || "", longitude: row.longitude, latitude: row.latitude})))
@@ -169,7 +176,7 @@ ColumnLayout {
             delegate: ActionButton {
                 required property int index
                 required property string modelData
-                text: modelData + " · " + controller.records.filter(row => row.workState === page.workStates[index]).length
+                text: modelData + " · " + (page.workCounts[page.workStates[index]] || 0)
                 onClicked: { tabs.currentIndex = 0; stateFilter.currentIndex = index + 1 }
             }
         }
@@ -380,7 +387,7 @@ ColumnLayout {
                     Layout.fillWidth: true; visible: kind.currentIndex !== 0
                     ComboBox {
                         id: reference; Layout.fillWidth: true
-                        model: [{id:"",label:qsTr("Sin registro padre")}].concat(controller.records.filter(row => row.id !== editor.record.id)
+                        model: [{id:"",label:qsTr("Sin registro padre")}].concat(page.recordRows.filter(row => row.id !== editor.record.id)
                             .map(row => ({id:row.id,label:row.originalId + " · " + (row.title || "")})))
                         textRole: "label"; valueRole: "id"
                         onActivated: parentId.text = currentValue
@@ -420,7 +427,7 @@ ColumnLayout {
                     Label { text: qsTr("Medio original"); color: Theme.body; font.pixelSize: Theme.caption }
                     ComboBox {
                         id: originalMedium; Layout.fillWidth: true; textRole: "label"; valueRole: "id"
-                        model: [{id:"",label:qsTr("Selecciona el medio original")}].concat(controller.records.filter(row => row.kind === "medium").map(row => ({id:row.id,label:row.title || row.originalId})))
+                        model: [{id:"",label:qsTr("Selecciona el medio original")}].concat(page.recordRows.filter(row => row.kind === "medium").map(row => ({id:row.id,label:row.title || row.originalId})))
                     }
                     RowLayout {
                         Layout.fillWidth: true
@@ -457,7 +464,7 @@ ColumnLayout {
                     }
                     Label { text: qsTr("Archivos de entrada"); color: Theme.body; font.pixelSize: Theme.caption }
                     Repeater {
-                        model: controller.records.filter(row => row.kind === "medium")
+                        model: page.recordRows.filter(row => row.kind === "medium")
                         delegate: CheckBox {
                             required property var modelData
                             text: modelData.title || modelData.originalId
@@ -565,7 +572,7 @@ ColumnLayout {
                 Label { text: qsTr("Pozo o contexto padre"); color: Theme.body; visible: importKind.currentIndex !== 0 }
                 ComboBox {
                     id: importParent; Layout.fillWidth: true; visible: importKind.currentIndex !== 0
-                    model: [{id:"",label:qsTr("Selecciona el padre")}].concat(controller.records.filter(row => row.kind === "pit" || (importKind.currentIndex > 1 && row.kind === "context")).map(row => ({id:row.id,label:row.originalId + " · " + (row.title || "")})))
+                    model: [{id:"",label:qsTr("Selecciona el padre")}].concat(page.recordRows.filter(row => row.kind === "pit" || (importKind.currentIndex > 1 && row.kind === "context")).map(row => ({id:row.id,label:row.originalId + " · " + (row.title || "")})))
                     textRole: "label"; valueRole: "id"
                 }
                 Label { text: qsTr("Columna del identificador original"); color: Theme.body }

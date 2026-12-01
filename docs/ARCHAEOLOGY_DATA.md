@@ -28,8 +28,10 @@ se conserva junto al texto revisado y a las instantáneas del historial.
 
 ## Importación
 
-Las filas se guardan individualmente de forma transaccional. Una fila inválida no
-revierte las aceptadas anteriormente. El informe devuelve accepted/rejected/pending,
+Toda la tabla se importa dentro de una sola transacción SQLite y cada fila usa su
+propio `SAVEPOINT`. Una fila inválida se revierte sola y no afecta a las aceptadas;
+las aceptadas se confirman juntas al final. Si la aplicación se interrumpe durante
+la importación, la base queda como estaba antes de empezar, no a medias. El informe devuelve accepted/rejected/pending,
 contadores, número de fila, motivo y registro. Los errores de tipado de la vista
 previa se transmiten mediante `importError` y se rechazan antes de escribir.
 
@@ -59,13 +61,41 @@ condición evita una instantánea cruzada mientras un trabajador cambia resultad
 Las carpetas `.partial-<UUID>` de una operación fallida se conservan para inspección
 y no se presentan como respaldos completos.
 
-La versión inicial del esquema es 1. Las versiones desconocidas o de otra aplicación
-se rechazan antes de migrar; no hay todavía una migración de un esquema anterior del
-espacio nuevo. Los proyectos del Hub anterior requieren importación explícita.
+## Versiones del esquema y migraciones
+
+| Versión | Cambio | Desde |
+|---|---|---|
+| 1 | Tablas `project`, `records`, `record_links`, `history` | 0.7.0 |
+| 2 | Índices `history_record`, `records_parent`, `record_links_target` | posterior a 0.7.1 |
+
+Las bases de otra aplicación, con `user_version` menor que 1 o de una versión más
+reciente se rechazan sin modificarse. Al abrir una base anterior, ArchaeoHub:
+
+1. comprueba su integridad SQLite y sus claves foráneas;
+2. guarda una instantánea con `VACUUM INTO` en
+   `migrations/project-v<versión>-<fecha UTC>.sqlite` y verifica esa copia;
+3. aplica los pasos pendientes en una sola transacción, actualiza
+   `schemaVersion` en la ficha y registra en el historial la migración, con
+   responsable `ArchaeoHub` y el nombre de la copia previa;
+4. vuelve a comprobar la integridad.
+
+Si un paso falla, la transacción se revierte y la base conserva su versión.
+Los proyectos nuevos se crean directamente con la versión vigente, sin copia previa.
+Los pasos publicados no se modifican; cada cambio de esquema añade uno nuevo al
+final de `migrations()` en `ProjectStore.cpp`.
+
+**Límite:** una versión anterior de ArchaeoHub (por ejemplo, 0.7.1) rechaza una
+base ya migrada, sin modificarla. Para volver a esa versión, abra la copia de
+`migrations/` en una carpeta de proyecto nueva. La copia no se incluye en los
+respaldos del proyecto.
+
+Los proyectos del Hub anterior requieren importación explícita.
 
 ## Pruebas sintéticas
 
 `tests/project_store_tests.cpp` cubre reapertura, ceros/nulos, jerarquía, auditoría,
 revisión obsoleta, filas erróneas/duplicadas/reintentos, adjuntos, relocalización,
-respaldo/restauración, alteración del respaldo y bloqueo de apertura concurrente.
+respaldo/restauración, alteración del respaldo, bloqueo de apertura concurrente,
+importación en una sola transacción con reversión por fila, resumen por estados,
+migración de la versión 1 con copia previa verificada y rechazo de versiones futuras.
 El coordinador registra la compilación y ejecución reales en el informe final.

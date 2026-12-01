@@ -178,6 +178,29 @@ private slots:
         QCOMPARE(controller.tasks().first().toMap().value("state").toString(), QString("completed"));
         QVERIFY(controller.close());
     }
+    void batchProgressDoesNotReloadRecords() {
+        QTemporaryDir temporary;
+        ArchaeologyController controller;
+        QVERIFY(controller.open(QUrl::fromLocalFile(temporary.path()), "Proyecto", "Persona de prueba"));
+        QVERIFY(controller.execute("save", request(pit())));
+        QVariantList items;
+        for (int i = 0; i < 120; ++i) {
+            const auto path = temporary.filePath(QString("foto-%1.bin").arg(i, 3, 10, QChar('0')));
+            writeSynthetic(path, QByteArray(4096, char('a' + i % 26)));
+            items << QVariantMap{{"path", path}};
+        }
+        QVERIFY(controller.execute("task", {{"action", "enqueue"}, {"name", "Huellas"}, {"type", "hash"}, {"items", items}}));
+        const auto taskId = controller.result().value("taskId").toString();
+        QSignalSpy records(&controller, &ArchaeologyController::recordsChanged);
+        QSignalSpy tasks(&controller, &ArchaeologyController::tasksChanged);
+        QVERIFY(controller.execute("task", {{"action", "start"}, {"id", taskId}}));
+        QTRY_COMPARE_WITH_TIMEOUT(controller.tasks().first().toMap().value("state").toString(), QString("completed"), 15000);
+        QCOMPARE(controller.tasks().first().toMap().value("completed").toInt(), 120);
+        // El avance del lote se agrupa y no reconstruye la lista de registros.
+        QCOMPARE(records.count(), 0);
+        QVERIFY2(tasks.count() < 60, qPrintable(QString::number(tasks.count())));
+        QVERIFY(controller.close());
+    }
 };
 
 QTEST_GUILESS_MAIN(ArchaeologyControllerTests)

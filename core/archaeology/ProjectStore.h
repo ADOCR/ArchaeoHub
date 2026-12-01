@@ -27,8 +27,11 @@ public:
     void backup(const QString &destination) const;
     static void restore(const QString &backupDirectory, const QString &destination);
 private:
+    void migrate(int from);
     QString m_directory;
     QSqlDatabase m_db;
     std::unique_ptr<class QLockFileHolder> m_lock;
+    // Profundidad de transacción: las operaciones anidadas usan SAVEPOINT.
+    int m_transactionDepth = 0;
 };
 }
