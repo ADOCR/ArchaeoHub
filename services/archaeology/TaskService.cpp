@@ -261,7 +261,7 @@ TaskService::TaskService(const QString &directory, QObject *parent) : QObject(pa
     begin(p.db);
     try {
         auto interrupted = query(p.db, "SELECT id FROM jobs WHERE state='running'"); QStringList ids;
-        while (interrupted.next()) ids.append(interrupted.value(0).toString()); interrupted.finish();
+        while (interrupted.next()) { ids.append(interrupted.value(0).toString()); } interrupted.finish();
         for (const auto &id : ids) {
             query(p.db, "UPDATE items SET state='queued',error=?,updated_at=? WHERE task_id=? AND state='running'", {QStringLiteral("La aplicación se interrumpió antes de guardar el resultado."), timestamp(), id});
             query(p.db, "UPDATE jobs SET state=CASE WHEN EXISTS(SELECT 1 FROM items WHERE task_id=? AND state='completed') THEN 'partial' ELSE 'failed' END,recovery_required=1,cancel_requested=0,error=?,updated_at=? WHERE id=?", {id, QStringLiteral("Trabajo interrumpido. Revise las entradas y solicite recuperar."), timestamp(), id});

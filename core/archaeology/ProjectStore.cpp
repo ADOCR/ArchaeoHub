@@ -455,7 +455,7 @@ QString ProjectStore::saveRecord(const QVariantMap &input, const QString &actor,
 }
 QVariantList ProjectStore::history(const QString &recordId) const {
     QVariantList result; auto query = sql(m_db, "SELECT sequence,record_id,before_json,after_json,actor,reason,changed_at FROM history" + QString(recordId.isEmpty() ? "" : " WHERE record_id=?") + " ORDER BY sequence", recordId.isEmpty() ? QVariantList{} : QVariantList{recordId});
-    while (query.next()) result << QVariantMap{{"sequence", query.value(0)}, {"recordId", query.value(1)}, {"before", decode(query.value(2))}, {"after", decode(query.value(3))}, {"actor", query.value(4)}, {"reason", query.value(5)}, {"changedAt", query.value(6)}}; return result;
+    while (query.next()) { result << QVariantMap{{"sequence", query.value(0)}, {"recordId", query.value(1)}, {"before", decode(query.value(2))}, {"after", decode(query.value(3))}, {"actor", query.value(4)}, {"reason", query.value(5)}, {"changedAt", query.value(6)}}; } return result;
 }
 QVariantMap ProjectStore::importRows(const QString &kind, const QVariantList &rows, const QString &policy, const QString &actor) {
     requireActor(actor, "Importación");

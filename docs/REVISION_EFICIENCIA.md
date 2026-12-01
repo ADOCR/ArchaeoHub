@@ -60,6 +60,44 @@ desaparece una sincronización por fila):
 | `summary()` | 1.088 ms | 92 ms |
 | 50 consultas de historial de un registro | 181 ms | 2 ms |
 
+## Quinta etapa: avisos de sangría engañosa del compilador
+
+La primera revisión compiló con `-Wall -Wextra` sólo el Core (`WORKBENCH_BUILD_APP=OFF`),
+porque `services/Settings.cpp` requiere Qt 6.5 (`QStyleHints::colorScheme`,
+`colorSchemeChanged`) y aquí sólo había Qt 6.4 del sistema. Esta etapa compiló
+con `-Wall -Wextra` y `WORKBENCH_BUILD_APP=ON` todo lo que no depende de
+`Settings.cpp` (`ArchaeoWorkspace`, `CoordinateWorker` y las suites de prueba,
+incluidas `archaeology.controller` y `archaeology.gis`, que antes nunca se
+habían compilado con avisos), usando `make -k` para no detenerse en el primer
+aviso.
+
+Aparecieron 20 avisos `-Wmisleading-indentation` en `TaskService.cpp`,
+`ProjectStore.cpp`, `WorkspaceWindow.cpp`, `CoordinateText.cpp` y `worker.cpp`
+(coordenadas). Se examinó cada uno por separado: todos siguen el mismo patrón
+de este código, muy compacto —`if(condición) return/throw/continue; siguiente;`
+con varias instrucciones por línea—, donde la instrucción que sigue a la
+guarda **no** pertenece a su cuerpo y nunca perteneció. Se confirmó con un caso
+mínimo reproducido aparte (`if (a) return; b();` en un bloque anidado) que GCC
+avisa igual aunque el comportamiento sea correcto, y que envolver sólo la
+instrucción de la guarda en llaves —cambio semánticamente nulo en C++— lo
+silencia sin alterar nada más. Se aplicó esa envoltura mínima en los 20 sitios
+(más uno nuevo que apareció al corregir el primero, en el `if/else if/else`
+de despacho de `worker.cpp`), sin reformatear el resto de cada archivo.
+
+**Verificación.** Las suites `archaeology.*`, `coordinates.text` y las 130
+pruebas Python siguen en verde tras el cambio. Además, como estas líneas
+tocan el binario `CoordinateWorker`, se montó un motor PROJ real (la
+`libproj.so` del sistema con su `proj.db`, vía `--engine-dir`) y se probaron
+sus cuatro rutas por stdin/stdout: `search` (EPSG:4326), `describe`
+(EPSG:4326↔EPSG:5367), un `op` inválido (rechazado con `input.request`) y
+`convert` de un punto real, que transformó -84.1°,9.95° (WGS84) a
+489035,45 E / 1.100.216,02 N en CRTM05 (EPSG:5367) — exactamente el par que
+corresponde a esa coordenada en la proyección oficial de Costa Rica.
+
+Compilación completa con avisos: `ArchaeoHub` en sí (y `workbench_tests`, los
+contratos del Core) siguen sin poder compilarse aquí por la limitación de Qt
+6.5 de `Settings.cpp`, no por el contenido de este cambio.
+
 ## Cuarta etapa: una sola consulta para la lista de tareas
 
 `TaskService::tasks()` consultaba primero los identificadores y luego, por cada
@@ -178,8 +216,3 @@ Comprobación:
   en SQLite).
 - La lista de casillas «Archivos de entrada» de una captura muestra todos los
   medios del proyecto; con miles de medios necesitaría su propia búsqueda.
-- `TaskService::tasks()` consulta los contadores de cada tarea por separado; una
-  consulta agrupada reduciría el coste con muchas tareas.
-- Varios archivos de servicios usan líneas muy densas y el compilador avisa de
-  sangrías engañosas (`-Wmisleading-indentation`); conviene reformatearlos
-  gradualmente, sin cambiar su comportamiento.

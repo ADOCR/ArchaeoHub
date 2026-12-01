@@ -22,7 +22,7 @@ NumberResult parseAngle(QString text,bool longitude,const QString &format,QChar 
     const QString letters="NSEWO";
     if(letters.contains(text.front())){hemisphere=text.front();text.remove(0,1);}
     if(!text.isEmpty()&&letters.contains(text.back())){
-        if(!hemisphere.isNull())return {0,"input.hemisphere"};hemisphere=text.back();text.chop(1);
+        if(!hemisphere.isNull()){return {0,"input.hemisphere"};}hemisphere=text.back();text.chop(1);
     }
     text=text.trimmed();if(text.isEmpty())return {0,"input.empty"};
     if(!hemisphere.isNull()&&!(longitude?QString("EWO"):QString("NS")).contains(hemisphere))return {0,"input.axis_hemisphere"};

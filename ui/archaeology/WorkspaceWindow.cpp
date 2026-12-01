@@ -460,7 +460,7 @@ void WorkspaceWindow::buildMenus() {
     });
     project->addAction(QStringLiteral("&Restaurar copia en otra carpeta…"), this, [this] { restoreProject(); });
     project->addAction(QStringLiteral("Zona &horaria…"), this, [this] {
-        if (!requireProject()) return; bool ok=false;
+        if (!requireProject()) { return; } bool ok=false;
         const auto current=m_store->project().value("timeZone",DefaultTimeZone).toString();
         const auto zone=QInputDialog::getText(this,QStringLiteral("Zona horaria del proyecto"),QStringLiteral("Identificador IANA, por ejemplo America/Costa_Rica"),QLineEdit::Normal,current,&ok);
         if (!ok) return;
@@ -548,7 +548,7 @@ QWidget *WorkspaceWindow::buildTasks() {
     auto page=new QWidget(this);auto layout=new QVBoxLayout(page);layout->setContentsMargins(24,24,24,24);
     auto heading=new QLabel(QStringLiteral("Centro de tareas"),this);auto font=heading->font();font.setPointSize(20);heading->setFont(font);layout->addWidget(heading);
     auto actions=new QHBoxLayout;addButton(actions,QStringLiteral("Nuevo lote…"),this,[this]{enqueueTask();});
-    for(const auto &entry:QList<QPair<QString,QString>>{{QStringLiteral("Iniciar"),"start"},{QStringLiteral("Cancelar"),"cancel"},{QStringLiteral("Reintentar fallidos"),"retry"},{QStringLiteral("Recuperar pendientes"),"recover"},{QStringLiteral("Finalizar manual"),"complete"}})addButton(actions,entry.first,this,[this,code=entry.second]{runTaskAction(code);});actions->addStretch();layout->addLayout(actions);
+    for(const auto &entry:QList<QPair<QString,QString>>{{QStringLiteral("Iniciar"),"start"},{QStringLiteral("Cancelar"),"cancel"},{QStringLiteral("Reintentar fallidos"),"retry"},{QStringLiteral("Recuperar pendientes"),"recover"},{QStringLiteral("Finalizar manual"),"complete"}}){addButton(actions,entry.first,this,[this,code=entry.second]{runTaskAction(code);});}actions->addStretch();layout->addLayout(actions);
     auto splitter=new QSplitter(Qt::Vertical,this);
     m_taskTable=makeTable({QStringLiteral("Tarea"),QStringLiteral("Estado"),QStringLiteral("Progreso"),QStringLiteral("Responsable"),QStringLiteral("Prioridad"),QStringLiteral("Fecha")},this);m_taskTable->setObjectName("archaeologyTasks");splitter->addWidget(m_taskTable);
     m_taskItems=makeTable({QStringLiteral("Elemento"),QStringLiteral("Estado"),QStringLiteral("Resultado / error")},this);splitter->addWidget(m_taskItems);layout->addWidget(splitter,1);
@@ -636,12 +636,12 @@ void WorkspaceWindow::selectRecord(const QString &id) {
     for(int row=0;row<m_records->rowCount();++row)if(m_records->item(row,0)->data(Qt::UserRole).toString()==id){m_records->selectRow(row);m_records->scrollToItem(m_records->item(row,0));break;}
 }
 void WorkspaceWindow::showHistory() {
-    if(!requireProject())return;const auto id=selectedRecordId();if(id.isEmpty())return;
+    if(!requireProject()){return;}const auto id=selectedRecordId();if(id.isEmpty())return;
     try{QDialog dialog(this);dialog.setWindowTitle(QStringLiteral("Historial y procedencia"));dialog.resize(850,600);auto layout=new QVBoxLayout(&dialog);auto text=new QPlainTextEdit(pretty(m_store->history(id)),&dialog);text->setReadOnly(true);layout->addWidget(text);auto close=new QDialogButtonBox(QDialogButtonBox::Close,&dialog);connect(close,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);layout->addWidget(close);dialog.exec();}
     catch(const std::exception &error){showError(QStringLiteral("No se consultó el historial"),error);}
 }
 void WorkspaceWindow::attachFile() {
-    if(!requireProject())return;const auto path=QFileDialog::getOpenFileName(this,QStringLiteral("Adjuntar documento, foto, audio, video o resultado"));if(path.isEmpty())return;
+    if(!requireProject()){return;}const auto path=QFileDialog::getOpenFileName(this,QStringLiteral("Adjuntar documento, foto, audio, video o resultado"));if(path.isEmpty())return;
     const auto choice=QMessageBox::question(this,QStringLiteral("Ubicación del archivo"),QStringLiteral("¿Copiar el archivo al proyecto?\nSí: archivo administrado incluido en las copias.\nNo: referencia externa que necesita conservar su ubicación."),QMessageBox::Yes|QMessageBox::No|QMessageBox::Cancel,QMessageBox::Yes);if(choice==QMessageBox::Cancel)return;
     bool ok=false;const auto actor=QInputDialog::getText(this,QStringLiteral("Responsable"),QStringLiteral("Responsable del archivo"),QLineEdit::Normal,QSettings().value("workspace/responsible").toString(),&ok);if(!ok)return;
     const auto parentId=selectedRecordId();const bool managed=choice==QMessageBox::Yes;
@@ -877,7 +877,7 @@ void WorkspaceWindow::exportData() {
     watcher->setFuture(QtConcurrent::run([rows,path,format]{try{GisService::exportRecords(rows,path,format);return QString();}catch(const std::exception &error){return QString::fromUtf8(error.what());}}));
 }
 void WorkspaceWindow::transformSelected() {
-    if(!requireProject())return;const auto id=selectedRecordId();if(id.isEmpty())return;
+    if(!requireProject()){return;}const auto id=selectedRecordId();if(id.isEmpty())return;
     const auto record=m_store->record(id);const auto data=record.value("data").toMap();
     if(!data.contains("longitude")||data.value("longitude").isNull()||!data.contains("latitude")||data.value("latitude").isNull()){QMessageBox::information(this,QStringLiteral("Faltan coordenadas"),QStringLiteral("El registro necesita longitud y latitud originales en WGS84."));return;}
     if(data.value("sourceCrs","EPSG:4326")!="EPSG:4326"){QMessageBox::warning(this,QStringLiteral("Referencia no compatible"),QStringLiteral("Esta acción requiere coordenadas originales EPSG:4326. Usa el convertidor del Hub para otros sistemas."));return;}
@@ -931,7 +931,7 @@ void WorkspaceWindow::enqueueTask() {
     catch(const std::exception &error){showError(QStringLiteral("No se creó la tarea"),error);}
 }
 void WorkspaceWindow::runTaskAction(const QString &action) {
-    if(!m_tasks)return;const auto id=selectedTaskId();if(id.isEmpty())return;
+    if(!m_tasks){return;}const auto id=selectedTaskId();if(id.isEmpty())return;
     try{if(action=="start")m_tasks->start(id);else if(action=="cancel")m_tasks->cancel(id);else if(action=="retry")m_tasks->retryFailed(id);else if(action=="recover")m_tasks->recover(id);else if(action=="complete") {bool ok=false;const auto note=QInputDialog::getMultiLineText(this,QStringLiteral("Finalizar tarea manual"),QStringLiteral("Describe lo ejecutado y cómo lo verificaste"),{},&ok);if(!ok)return;m_tasks->completeManual(id,true,note);}refreshTasks();}
     catch(const std::exception &error){showError(QStringLiteral("No se cambió la tarea"),error);}
 }
