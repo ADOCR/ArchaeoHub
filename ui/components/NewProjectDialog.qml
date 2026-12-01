@@ -11,15 +11,7 @@ Dialog {
     property url parentFolder: ""
     onOpened: projectName.forceActiveFocus()
     background: GlassSurface { popupSurface: true }
-    // DESIGN.md §22: modal/popover 180-240ms, opacidad + escala sutil, sin rebote.
-    enter: Transition {
-        NumberAnimation { properties: "opacity"; from: 0; to: 1; duration: Theme.motionModal; easing.type: Easing.OutCubic }
-        NumberAnimation { properties: "scale"; from: .96; to: 1; duration: Theme.motionModal; easing.type: Easing.OutCubic }
-    }
-    exit: Transition {
-        NumberAnimation { properties: "opacity"; from: 1; to: 0; duration: Theme.motionMicro; easing.type: Easing.InCubic }
-        NumberAnimation { properties: "scale"; from: 1; to: .96; duration: Theme.motionMicro; easing.type: Easing.InCubic }
-    }
+    // La entrada/salida (opacidad + escala) la da el estilo ArchaeoHubStyle/Dialog.qml.
     header: Label {
         text: dialog.title; textFormat: Text.PlainText; color: Theme.ink
         font.pixelSize: Theme.bodySize; font.weight: Font.DemiBold

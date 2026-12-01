@@ -115,7 +115,7 @@ int main(int argc,char **argv){
     systemFont.setFamily(QFontDatabase::families().contains("Segoe UI Variable")?"Segoe UI Variable":"Segoe UI");
 #endif
     app.setFont(systemFont);
-    QQuickStyle::setStyle("Basic");QQuickWindow::setTextRenderType(QQuickWindow::QtTextRendering);
+    QQuickStyle::setStyle("ArchaeoHubStyle");QQuickWindow::setTextRenderType(QQuickWindow::QtTextRendering);
     QCommandLineParser parser;parser.setApplicationDescription("Modular archaeology workbench");parser.addHelpOption();parser.addVersionOption();
     for(const auto &name:{"data-dir","report","screenshot","route","theme","configure-tool","launch-tool","program","interpreter","export-icon","width","height","create-project","parent-folder","catalog-source","catalog-output","catalog-site","catalog-operation","catalog-project","coordinate-request","coordinate-export","coordinate-ui-options","ui-network-probe","document-request","document-export","library-request","library-ui-request","inventory-request","inventory-open","pdf-request","pdf-tab","pdf-preview-id","inventory-appearance","archaeology-project","archaeology-tab"})
         parser.addOption(QCommandLineOption(QStringList{name},QString("Value for %1").arg(name),"value"));
@@ -295,6 +295,9 @@ int main(int argc,char **argv){
             hub.navigate("archaeology");
         }
         LocalUiNetworkFactory uiNetworkPolicy;QQmlApplicationEngine engine;engine.setNetworkAccessManagerFactory(&uiNetworkPolicy);engine.addImageProvider("symbols",new SymbolProvider);
+        // Estilo propio sobre Basic: sólo redefine Dialog y Popup (ui/style/ArchaeoHubStyle),
+        // para la entrada/salida de DESIGN.md §22. Todo lo demás cae solo al estilo Basic.
+        engine.addImportPath(QStringLiteral("qrc:/ui/style"));
         if(parser.isSet("ui-network-probe")){
             const QUrl probe(parser.value("ui-network-probe"));if(!parser.isSet("smoke-test")||probe.scheme()!="http"||probe.host()!="127.0.0.1")return 11;
             auto reply=engine.networkAccessManager()->get(QNetworkRequest(probe));QObject::connect(reply,&QNetworkReply::finished,reply,&QObject::deleteLater);

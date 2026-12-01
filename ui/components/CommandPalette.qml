@@ -12,16 +12,7 @@ Popup {
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     background: GlassSurface { popupSurface: true }
     Overlay.modal: Rectangle { color: Theme.scrim }
-    // DESIGN.md §22: modal/popover 180-240ms, opacidad + escala sutil, sin rebote.
-    // Con "reducir movimiento" Theme.motionModal/Micro valen 0 y la transición no se nota.
-    enter: Transition {
-        NumberAnimation { properties: "opacity"; from: 0; to: 1; duration: Theme.motionModal; easing.type: Easing.OutCubic }
-        NumberAnimation { properties: "scale"; from: .96; to: 1; duration: Theme.motionModal; easing.type: Easing.OutCubic }
-    }
-    exit: Transition {
-        NumberAnimation { properties: "opacity"; from: 1; to: 0; duration: Theme.motionMicro; easing.type: Easing.InCubic }
-        NumberAnimation { properties: "scale"; from: 1; to: .96; duration: Theme.motionMicro; easing.type: Easing.InCubic }
-    }
+    // La entrada/salida (opacidad + escala) la da el estilo ArchaeoHubStyle/Popup.qml o Dialog.qml.
     onOpened: { search.text=""; search.forceActiveFocus(); results.currentIndex=0 }
     function activate() {
         if (results.currentIndex>=0 && results.currentIndex<results.model.length) {

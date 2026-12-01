@@ -8,8 +8,16 @@ del material es estático y discreto; no hay animaciones decorativas continuas.
 ## Movimiento funcional (DESIGN.md §22)
 
 `Theme.qml` expone tres duraciones -micro (120 ms), panel (190 ms) y modal
-(210 ms)- en vez de una sola. `CommandPalette` y `NewProjectDialog` entran y
-salen con opacidad y una escala sutil (0.96→1), nunca con rebote ni resorte.
+(210 ms)- en vez de una sola. Todo `Dialog` y `Popup` de la aplicación entra y
+sale con opacidad y una escala sutil (0.96→1), nunca con rebote ni resorte.
+Esto no se declara página por página: `app/main.cpp` fija
+`QQuickStyle::setStyle("ArchaeoHubStyle")`, un estilo propio sobre Basic
+(`ui/style/ArchaeoHubStyle/`) que sólo redefine `Dialog.qml` y `Popup.qml`
+para añadir esa entrada/salida; cualquier otro control (`Button`, `ComboBox`,
+`TextField`…) cae solo al estilo Basic sin cambios. `CommandPalette` y
+`NewProjectDialog` ya no declaran su propia transición: la reciben del
+estilo, igual que cualquier diálogo nuevo de cualquier página.
+
 Cada superficie de vidrio además muestra, sólo mientras el puntero está
 encima, una franja clara que sigue la altura del cursor (`GlassSurface.pointerFraction`).
 No es refracción simulada ni un brillo que se anima solo: en reposo no hay
