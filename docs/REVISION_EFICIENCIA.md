@@ -266,6 +266,17 @@ reportó el resultado:
   `archaeology.controller` que superó un límite de 15 s, necesitando ~21,7 s
   según QTest); la repetición secuencial dio 10/10 en cada rama.
 
+## Octava etapa: CI sin macOS
+
+`core (macos-14)` falló de forma consistente desde antes de esta revisión por
+un problema de infraestructura del runner ("configuración no soportada"), sin
+relación con el código. Nadie en el equipo tiene un Mac para diagnosticarlo
+ni para validar manualmente ese resultado, así que se quitó `macos-14` de la
+matriz de `core` en `.github/workflows/ci.yml` en vez de dejar un job rojo
+permanente sin nadie que pueda corregirlo. macOS sigue siendo un objetivo de
+portabilidad del producto (sin validación completa, como ya aclaraba el
+README); lo que cambia es que deja de tener un job de CI que nunca pasa.
+
 ## Qué sigue pendiente
 
 - Los filtros por avance o revisión y la búsqueda recorren el JSON de todos los
