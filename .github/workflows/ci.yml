@@ -56,10 +56,19 @@ jobs:
       - name: Core and coordinate-text contracts
         run: ctest --test-dir build-core -C Release --output-on-failure
   archaeology-app:
-    # Compila sólo las pruebas del espacio arqueológico que requieren la opción de
-    # aplicación (controlador QML y SIG), sin SDK de transcripción ni motores.
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # Compila las pruebas del espacio arqueológico que requieren la opción de
+    # aplicación (controlador QML, SIG y la ventana avanzada), sin SDK de
+    # transcripción ni motores preparados. WorkbenchArchaeologyGis sólo
+    # necesita la cabecera proj.h: carga PROJ en tiempo de ejecución con
+    # QLibrary, así que basta con que vcpkg instale el paquete de desarrollo
+    # en Windows; las pruebas que requieren un motor real staged se omiten
+    # solas (QSKIP) si no lo encuentran.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     env:
       QT_QPA_PLATFORM: offscreen
     steps:
@@ -72,10 +81,18 @@ jobs:
           version: '6.8.3'
           cache: false
       - name: Linux dependencies
+        if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libproj-dev
+      - name: PROJ development headers (vcpkg)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          "$VCPKG_INSTALLATION_ROOT/vcpkg" install proj:x64-windows
+          echo "WORKBENCH_PROJ_INCLUDE_DIR=$VCPKG_INSTALLATION_ROOT/installed/x64-windows/include" >> "$GITHUB_ENV"
       - name: Configure (application option, no inference SDK)
-        run: cmake -S . -B build-app -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="${{ env.QT_ROOT_DIR }}" -DBUILD_TESTING=ON -DWORKBENCH_BUILD_APP=ON -DWORKBENCH_BUILD_TRANSCRIPTION_WORKER=OFF -DWORKBENCH_BUILD_INTEGRATION_TESTS=OFF
-      - name: Build archaeology tests
-        run: cmake --build build-app --parallel 2 --target archaeology_controller_tests gis_service_tests project_store_tests media_service_tests task_service_tests archaeology_acceptance_tests archaeology_import_tests
+        shell: bash
+        run: cmake -S . -B build-app -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="${{ env.QT_ROOT_DIR }}" -DBUILD_TESTING=ON -DWORKBENCH_BUILD_APP=ON -DWORKBENCH_BUILD_TRANSCRIPTION_WORKER=OFF -DWORKBENCH_BUILD_INTEGRATION_TESTS=OFF -DWORKBENCH_PROJ_INCLUDE_DIR="${{ env.WORKBENCH_PROJ_INCLUDE_DIR }}"
+      - name: Build archaeology tests and the standalone workspace
+        run: cmake --build build-app --config Release --parallel 2 --target archaeology_controller_tests gis_service_tests project_store_tests media_service_tests task_service_tests archaeology_acceptance_tests archaeology_import_tests ArchaeoWorkspace CoordinateWorker
       - name: Archaeology contracts
-        run: ctest --test-dir build-app -R archaeology --output-on-failure
+        run: ctest --test-dir build-app -C Release -R archaeology --output-on-failure
