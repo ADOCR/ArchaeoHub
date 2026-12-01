@@ -185,6 +185,44 @@ private slots:
         store.saveRecord(pit("0008"), "Pruebas", "Después de importar");
         QCOMPARE(store.records("pit").size(), 2);
     }
+    void engineRollbackDuringImportRefusesFurtherWritesUntilReopened() {
+        // Simula lo que SQLite hace por su cuenta ante disco lleno, un error de E/S
+        // o falta de memoria: revertir toda la transacción, no sólo el SAVEPOINT
+        // activo. Un disparador con RAISE(ROLLBACK,...) reproduce ese mecanismo
+        // exacto de forma determinista, sin depender del sistema de archivos.
+        QTemporaryDir temporary; const auto path = temporary.filePath("project"); QString pitId;
+        {
+            ProjectStore store(path, true, "Prueba", "Pruebas");
+            pitId = store.saveRecord(pit(), "Pruebas", "Alta");
+        }
+        {
+            auto db = QSqlDatabase::addDatabase("QSQLITE", "force-rollback");
+            db.setDatabaseName(QDir(path).filePath("project.sqlite")); QVERIFY(db.open());
+            QSqlQuery q(db);
+            QVERIFY2(q.exec("CREATE TRIGGER force_engine_rollback AFTER INSERT ON records "
+                             "WHEN NEW.original_id='FUERZA-ROLLBACK' BEGIN SELECT RAISE(ROLLBACK,'Forzado por prueba sintética'); END"),
+                      qPrintable(q.lastError().text()));
+            q.finish(); db.close();
+        }
+        QSqlDatabase::removeDatabase("force-rollback");
+        {
+            ProjectStore store(path);
+            const QVariantList rows{
+                QVariantMap{{"originalId", "A01"}, {"parentId", pitId}},
+                QVariantMap{{"originalId", "FUERZA-ROLLBACK"}, {"parentId", pitId}},
+                QVariantMap{{"originalId", "A02"}, {"parentId", pitId}}};
+            QVERIFY_EXCEPTION_THROWN(store.importRows("context", rows, "reject", "Pruebas"), std::exception);
+            // Ni la fila guardada antes de la pérdida queda: el motor revirtió todo.
+            QCOMPARE(store.records("context").size(), 0);
+            // La instancia no vuelve a escribir sola: exige reabrir el proyecto.
+            QVERIFY_EXCEPTION_THROWN(store.saveRecord(pit("0008"), "Pruebas", "Tras la pérdida"), std::exception);
+            QVERIFY_EXCEPTION_THROWN(store.updateProject(store.project(), "Pruebas", "Tras la pérdida"), std::exception);
+        }
+        // Una instancia nueva sobre el mismo directorio vuelve a funcionar con normalidad.
+        ProjectStore reopened(path);
+        reopened.saveRecord(pit("0009"), "Pruebas", "Tras reabrir");
+        QCOMPARE(reopened.records("pit").size(), 2);
+    }
     void pagedRecordsFilterInSql() {
         QTemporaryDir temporary; ProjectStore store(temporary.filePath("project"), true, "Prueba", "Pruebas");
         auto located = pit("0001"); located["data"] = QVariantMap{{"longitude", -84.1}, {"latitude", 9.9}, {"sourceCrs", "EPSG:4326"}};

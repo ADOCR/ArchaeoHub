@@ -60,6 +60,43 @@ desaparece una sincronización por fila):
 | `summary()` | 1.088 ms | 92 ms |
 | 50 consultas de historial de un registro | 181 ms | 2 ms |
 
+## Tercera etapa: pérdida de transacción durante la importación
+
+El informe de la segunda etapa dejaba sin verificar un riesgo señalado por una
+revisión externa: si SQLite revertía por su cuenta toda la transacción de
+`importRows` (disco lleno, error de E/S o falta de memoria), el destructor de
+`Transaction` ejecutaba `ROLLBACK TO <savepoint>` ignorando si tenía éxito. Con
+el savepoint ya inexistente, esa llamada fallaba en silencio; la fila siguiente
+abría un `SAVEPOINT` que SQLite trata como una transacción nueva (al no haber
+ninguna abierta), y su `RELEASE` la confirmaba por sí sola, sin que el `COMMIT`
+final lo supiera.
+
+**Reproducción.** Se confirmó con dos métodos:
+
+1. Un `tmpfs` de 2 MiB montado en el contenedor (se requiere `root`, disponible
+   aquí). Con el código de la segunda etapa, 4 de 4 intentos dejaron entre 69 y
+   71 registros de contexto escritos en disco a pesar de que `importRows()`
+   lanzaba una excepción, que el controlador trata como «no se guardó nada».
+2. Un disparador SQLite `AFTER INSERT ... RAISE(ROLLBACK, …)`, que fuerza el
+   mismo mecanismo de forma determinista sin depender del sistema de archivos:
+   se comprobó aparte que `RAISE(ROLLBACK, …)` revierte la transacción completa,
+   no sólo el `SAVEPOINT` activo. Esto permitió escribir una prueba permanente
+   de CI (`engineRollbackDuringImportRefusesFurtherWritesUntilReopened`), que
+   falla contra el código de la segunda etapa (deja 1 registro a medias) y pasa
+   contra el corregido.
+
+**Corrección** (`core/archaeology/ProjectStore.cpp`): `Transaction` ahora
+comprueba si `ROLLBACK TO` (o `ROLLBACK` en el nivel más externo) tiene éxito.
+Si falla, marca la instancia de `ProjectStore` como «transacción perdida»; toda
+construcción de `Transaction` posterior se niega de inmediato con un mensaje
+claro, y `importRows` detiene el bucle en la fila donde se detecta la pérdida
+en lugar de seguir rechazando filas una por una. La instancia sólo vuelve a
+aceptar escrituras si se reabre el proyecto (una `ProjectStore` nueva), momento
+en el que `PRAGMA quick_check` revisa otra vez la base.
+
+Documentado en
+[ARCHAEOLOGY_DATA.md](ARCHAEOLOGY_DATA.md#importación).
+
 ## Segunda etapa: carga paginada de registros
 
 La página del Hub recibía la lista completa de registros. Cada cambio la
@@ -117,9 +154,6 @@ Comprobación:
   medios del proyecto; con miles de medios necesitaría su propia búsqueda.
 - `TaskService::tasks()` consulta los contadores de cada tarea por separado; una
   consulta agrupada reduciría el coste con muchas tareas.
-- Si SQLite revierte por sí mismo toda la transacción durante una importación
-  (disco lleno o error de E/S), las filas posteriores podrían confirmarse una a
-  una antes de que falle el `COMMIT` final, que sí se informa. No se reprodujo.
 - Varios archivos de servicios usan líneas muy densas y el compilador avisa de
   sangrías engañosas (`-Wmisleading-indentation`); conviene reformatearlos
   gradualmente, sin cambiar su comportamiento.

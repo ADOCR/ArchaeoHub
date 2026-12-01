@@ -35,6 +35,17 @@ la importación, la base queda como estaba antes de empezar, no a medias. El inf
 contadores, número de fila, motivo y registro. Los errores de tipado de la vista
 previa se transmiten mediante `importError` y se rechazan antes de escribir.
 
+Si el propio motor SQLite revierte la transacción completa por su cuenta —disco
+lleno, un error de E/S o falta de memoria— un `SAVEPOINT` posterior ya no existe.
+`ProjectStore` detecta ese caso (el `ROLLBACK TO` de limpieza falla) y detiene la
+importación en vez de seguir fila por fila, que habría abierto transacciones
+nuevas sin que el código lo notara y confirmado algunas filas de forma aislada.
+Una vez detectada la pérdida, la instancia abierta rechaza cualquier escritura
+nueva («La transacción anterior se perdió…») hasta reabrir el proyecto, momento
+en el que `PRAGMA quick_check` vuelve a comprobar la base. El comportamiento se
+reproduce de forma determinista con un disparador `RAISE(ROLLBACK,…)` en
+`tests/project_store_tests.cpp` (`engineRollbackDuringImportRefusesFurtherWritesUntilReopened`).
+
 Las decisiones de conflicto son explícitas: reject rechaza duplicados; skip los
 deja pendientes sin escritura; update actualiza el mismo UUID, combina los campos
 de datos suministrados y registra el cambio. Los estados y los datos no asignados

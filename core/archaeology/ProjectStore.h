@@ -44,5 +44,10 @@ private:
     std::unique_ptr<class QLockFileHolder> m_lock;
     // Profundidad de transacción: las operaciones anidadas usan SAVEPOINT.
     int m_transactionDepth = 0;
+    // Se activa si SQLite revierte la transacción completa por su cuenta (por
+    // ejemplo, disco lleno o un error de E/S) mientras una operación anidada
+    // seguía abierta. Una vez activo, la instancia rechaza nuevas escrituras;
+    // hay que reabrir el proyecto.
+    bool m_transactionLost = false;
 };
 }

@@ -55,8 +55,15 @@ void rollback(const QSqlDatabase &db) { QSqlQuery query(db); query.exec("ROLLBAC
 // revierte sin deshacer las filas aceptadas. Sin commit(), el destructor revierte.
 class Transaction {
 public:
-    Transaction(const QSqlDatabase &db, int &depth)
-        : m_db(db), m_depth(depth), m_name(QStringLiteral("nested_%1").arg(depth)) {
+    // lost se activa cuando SQLite revierte la transacción completa por su cuenta
+    // (disco lleno, error de E/S, falta de memoria) mientras una operación anidada
+    // seguía abierta: entonces un SAVEPOINT posterior abriría una transacción nueva
+    // sin que el código lo note, y cada RELEASE la confirmaría fila por fila sin
+    // que el COMMIT final lo sepa. Una vez perdida, se rechaza toda transacción
+    // nueva hasta reabrir el proyecto.
+    Transaction(const QSqlDatabase &db, int &depth, bool &lost)
+        : m_db(db), m_depth(depth), m_lost(lost), m_name(QStringLiteral("nested_%1").arg(depth)) {
+        if (m_lost) fail("La transacción anterior se perdió por un error del motor; reabra el proyecto antes de continuar.");
         sql(m_db, m_depth == 0 ? QStringLiteral("BEGIN IMMEDIATE") : QStringLiteral("SAVEPOINT ") + m_name);
         ++m_depth;
     }
@@ -65,16 +72,24 @@ public:
     ~Transaction() {
         if (m_finished) return;
         --m_depth; QSqlQuery query(m_db);
-        if (m_depth == 0) query.exec(QStringLiteral("ROLLBACK"));
-        else { query.exec(QStringLiteral("ROLLBACK TO ") + m_name); query.exec(QStringLiteral("RELEASE ") + m_name); }
+        if (m_depth == 0) { if (!query.exec(QStringLiteral("ROLLBACK"))) m_lost = true; return; }
+        if (!query.exec(QStringLiteral("ROLLBACK TO ") + m_name)) {
+            // El punto de guardado ya no existe: SQLite revirtió toda la transacción
+            // por su cuenta. No queda nada que liberar ni en qué seguir escribiendo.
+            m_lost = true;
+            return;
+        }
+        query.exec(QStringLiteral("RELEASE ") + m_name);
     }
     void commit() {
+        if (m_lost) fail("La transacción se perdió antes de confirmarse; no se guardó nada nuevo.");
         sql(m_db, m_depth == 1 ? QStringLiteral("COMMIT") : QStringLiteral("RELEASE ") + m_name);
         --m_depth; m_finished = true;
     }
 private:
     QSqlDatabase m_db;
     int &m_depth;
+    bool &m_lost;
     QString m_name;
     bool m_finished = false;
 };
@@ -251,7 +266,7 @@ void ProjectStore::migrate(int from) {
         try { if (!connection.open()) fail("No se pudo comprobar la copia previa a la migración."); checkDatabase(connection); }
         catch (...) { closeDatabase(connection); throw; } closeDatabase(connection);
     }
-    Transaction transaction(m_db, m_transactionDepth);
+    Transaction transaction(m_db, m_transactionDepth, m_transactionLost);
     QStringList applied;
     for (const auto &step : migrations())
         if (step.to > from) { for (const auto &statement : step.statements) sql(m_db, statement); applied << QString::fromUtf8(step.description); }
@@ -268,7 +283,7 @@ void ProjectStore::migrate(int from) {
 QString ProjectStore::directory() const { return m_directory; }
 QVariantMap ProjectStore::project() const { auto query = sql(m_db, "SELECT metadata FROM project"); if (!query.next()) fail("No se encontró la ficha del proyecto."); return row(query); }
 void ProjectStore::updateProject(const QVariantMap &changes, const QString &actor, const QString &reason) {
-    requireActor(actor, reason); Transaction transaction(m_db, m_transactionDepth);
+    requireActor(actor, reason); Transaction transaction(m_db, m_transactionDepth, m_transactionLost);
     {
         const auto old = project(); auto updated = old;
         if (changes.value("revision").toInt() != old.value("revision").toInt()) fail("El proyecto cambió desde su lectura. Actualice la ficha antes de guardar.");
@@ -367,7 +382,7 @@ QVariantList ProjectStore::mapPoints() const {
 }
 QVariantMap ProjectStore::record(const QString &id) const { auto query = sql(m_db, "SELECT payload FROM records WHERE id=?", {id}); return query.next() ? row(query) : QVariantMap{}; }
 QString ProjectStore::saveRecord(const QVariantMap &input, const QString &actor, const QString &reason) {
-    requireActor(actor, reason); Transaction transaction(m_db, m_transactionDepth);
+    requireActor(actor, reason); Transaction transaction(m_db, m_transactionDepth, m_transactionLost);
     {
         const auto suppliedId = input.value("id").toString(); const auto old = suppliedId.isEmpty() ? QVariantMap{} : record(suppliedId);
         if (!suppliedId.isEmpty() && old.isEmpty()) fail("El registro solicitado no existe.");
@@ -448,7 +463,7 @@ QVariantMap ProjectStore::importRows(const QString &kind, const QVariantList &ro
     QVariantList accepted, rejected, pending; int index = 0;
     // Una sola transacción para toda la tabla: cada fila usa su propio SAVEPOINT.
     // Si la aplicación se interrumpe, no queda una importación a medias.
-    Transaction transaction(m_db, m_transactionDepth);
+    Transaction transaction(m_db, m_transactionDepth, m_transactionLost);
     for (const auto &entry : rows) {
         ++index; auto incoming = entry.toMap(); incoming["kind"] = kind;
         const int sourceRow = incoming.value("_row", index).toInt();
@@ -489,7 +504,12 @@ QVariantMap ProjectStore::importRows(const QString &kind, const QVariantList &ro
             incoming.remove("importError"); incoming.remove("_row");
             const auto id = saveRecord(incoming, actor, old.isEmpty() ? "Importación de fila" : "Actualización de conflicto autorizada en importación");
             accepted << QVariantMap{{"row", sourceRow}, {"record", record(id)}};
-        } catch (const std::exception &error) { rejected << QVariantMap{{"row", sourceRow}, {"reason", QString::fromUtf8(error.what())}, {"record", incoming}}; }
+        } catch (const std::exception &error) {
+            // Si la transacción se perdió, el resto de filas no tiene nada fiable que
+            // intentar: se detiene la importación en lugar de rechazarlas una por una.
+            if (m_transactionLost) throw;
+            rejected << QVariantMap{{"row", sourceRow}, {"reason", QString::fromUtf8(error.what())}, {"record", incoming}};
+        }
     }
     transaction.commit();
     return {{"accepted", accepted}, {"rejected", rejected}, {"pending", pending}, {"acceptedCount", accepted.size()}, {"rejectedCount", rejected.size()}, {"pendingCount", pending.size()}};
