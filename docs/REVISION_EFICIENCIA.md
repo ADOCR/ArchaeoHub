@@ -204,11 +204,51 @@ Comprobación:
     filtrar a 51;
   - no hubo avisos QML atribuibles a la página.
 
+## Sexta etapa: confirmación real en GitHub Actions, incluido Windows
+
+Las cinco etapas anteriores se verificaron en este contenedor Linux, con Qt 6.4
+rebajado localmente sólo para poder compilar. Con acceso de escritura al
+repositorio, se publicó la rama `revision-eficiencia` y se dejó correr el CI
+real de GitHub Actions dos veces (commits `abf6f75` y `538b11f`).
+
+**`core` (ya existía, sin cambios de este trabajo):** `ubuntu-24.04` y
+`windows-2022` con MSVC y Qt 6.8.3 real pasaron sus 7 pruebas
+(`workbench.contracts`, `coordinates.text` y los cinco contratos
+`archaeology.*` del almacén y las tareas) — exactamente donde viven la
+transacción perdida, las migraciones y el `LEFT JOIN` de tareas de las etapas
+3 y 4. `macos-14` falló por un problema de infraestructura del runner
+("configuración no soportada"), ajeno a este código y presente también en la
+rama `v0.7.1` sin tocar.
+
+**`archaeology-app`** (el job de esta revisión) se extendió a
+`[ubuntu-24.04, windows-2022]`. `WorkbenchArchaeologyGis` sólo necesita la
+cabecera `proj.h` en tiempo de compilación —PROJ se carga en tiempo de
+ejecución con `QLibrary`, igual que hace `CoordinateWorker`—, así que en
+Windows bastó con que el `vcpkg` ya instalado en el runner instalara el
+paquete `proj` (3,3 min, con su cadena de dependencias: curl, libjpeg-turbo,
+liblzma, nlohmann-json, sqlite3, tiff) para obtener esa cabecera; no hizo
+falta enlazar la librería ni preparar un motor. Se agregaron además
+`ArchaeoWorkspace` y `CoordinateWorker` a los objetivos, para compilar también
+`WorkspaceWindow.cpp` y `worker.cpp` (los de la etapa 5) en ambas plataformas.
+
+Resultado en `windows-2022`, MSVC 19.44, Qt 6.8.3 real: **14/14** pruebas
+`archaeology.*` entre los dos jobs, incluidas `archaeology.controller` y
+`archaeology.gis` —las únicas que antes sólo se habían corrido con Qt 6.4
+local—, y compilación limpia de `ArchaeoWorkspace`/`CoordinateWorker`. El
+fallo preexistente de `source-python` (un test de `pdf_workbench_tests.py`
+que no omite su prueba cuando falta `pypdfium2`) ya estaba en la rama
+`v0.7.1` sin tocar y no pertenece a este trabajo.
+
+Con esto, cada archivo modificado en esta revisión —`ProjectStore.cpp`,
+`TaskService.cpp`, `ArchaeologyController.cpp`, `ArchaeologyPage.qml`,
+`WorkspaceWindow.cpp`, `worker.cpp`, `CoordinateText.cpp`— quedó compilado y
+probado en Windows real, no sólo en este contenedor Linux.
+
 ## Qué sigue pendiente
 
-- Compilar y ejecutar el Hub completo con Qt 6.8 en Windows x64 y repetir
-  `tools/verify_integrated_archaeology.py`; aquí no fue posible.
-- Confirmar el job de CI `archaeology-app` en GitHub Actions: no se ejecutó.
+- Compilar y ejecutar el Hub **completo** (`ArchaeoHub.exe`, no sólo
+  `ArchaeoWorkspace`) y repetir `tools/verify_integrated_archaeology.py` en
+  Windows; eso exige el SDK de transcripción y no se hizo aquí.
 - Los filtros por avance o revisión y la búsqueda recorren el JSON de todos los
   registros (unos 150 ms con 50.000). Si hiciera falta, una migración futura
   podría añadir columnas generadas e índices para esos campos.
