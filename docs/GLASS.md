@@ -72,3 +72,23 @@ el estrés de interfaz recorre páginas y abre/cierra/redimensiona paneles.
 Referencias de implementación:
 [MultiEffect, Qt 6.8](https://doc.qt.io/qt-6.8/qml-qtquick-effects-multieffect.html),
 [ShaderEffectSource, Qt](https://doc.qt.io/qt-6/qml-qtquick-shadereffectsource.html).
+
+## Validación real (Qt 6.8.3, MSVC 19.51.36260.0)
+
+Las tres mejoras de esta revisión -duraciones escalonadas, transición de
+diálogo vía estilo y realce que sigue al puntero- se verificaron en este
+entorno con un motor QML en ejecución, pero sin compilar `ArchaeoHub.exe`
+(aquí sólo había Qt 6.4). El usuario lo hizo con una compilación real:
+
+- `tools/verify_glass.py`: 11/11 escenarios, Direct3D11 en los caminos
+  acelerados y alternativa software correcta.
+- Capturas WGC (Windows Graphics Capture; las capturas GDI daban contenido
+  desactualizado y se descartaron) de la aplicación real: entrada y salida
+  con opacidad y escala observada en la paleta de comandos, "Nuevo
+  proyecto" **y "Nuevo inventario"**. Este último nunca se tocó
+  directamente -confirma que el estilo global (`ArchaeoHubStyle`) sí llega
+  a los diálogos de página sin tocarlos uno por uno, como se buscaba.
+- El realce del sidebar cambia de altura siguiendo al cursor, como se
+  esperaba.
+- `tools/verify_integrated_archaeology.py` contra el `.exe` real: 6/6
+  escenarios, cero avisos QML.
