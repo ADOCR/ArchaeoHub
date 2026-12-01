@@ -1,5 +1,85 @@
 # Compilar ArchaeoHub
 
+## Entrega 0.7.0 para Windows 11 x64
+
+El ejecutable `ArchaeoHub.exe` mantiene los módulos anteriores. El nuevo
+`ArchaeoWorkspace.exe` usa Qt Widgets y abre desde **Espacio arqueológico**.
+Los dos comparten la versión de CMake. Los proyectos se crean en carpetas
+elegidas por el usuario y usan SQLite local.
+
+Usa una terminal de desarrollo MSVC x64. Instala CMake 3.24 o posterior, Ninja
+y un SDK Qt 6.8 o posterior con Core, GUI, SQL/SQLite, Concurrent, Widgets,
+Quick, QuickControls2, Network, LinguistTools y Test. La referencia compilada
+usa Qt 6.9.3 y MSVC 19.51. El motor SIG usa PROJ 9.8.1 y `ogr2ogr`/`ogrinfo`
+de GDAL 3.13. Las dos utilidades GDAL y sus DLL deben provenir del mismo runtime.
+Consulta `requirements-build.txt` y `requirements-reading.txt` para el entorno
+Python de construcción. El usuario final no necesita instalar Python.
+
+Configura `QT_ROOT`, `PROJ_INCLUDE_DIR`, `TRANSCRIPTION_SDK` y `ONNXRUNTIME_ROOT`
+en esa terminal para usar el preset. Los SDK de transcripción se preparan como
+indica la sección de aplicación completa. El preset no descarga dependencias.
+
+```powershell
+cmake --preset windows-release
+cmake --build --preset windows-release
+```
+
+También puedes ejecutar `./tools/build_windows.ps1 -Jobs 1 -SkipTests` con un
+`.local/build-environment.json` configurado como en `config/build-environment.example.json`.
+El modo `core-release` construye los servicios y pruebas sin los ejecutables ni
+los SDK de inferencia y PROJ. Conserva los motores preparados en `build/modules`
+según las instrucciones más abajo. Regenera el lector XLSX con
+`python tools/build_spreadsheet_engine.py` al modificar su código.
+
+Prepara una carpeta de distribución nueva. Los argumentos apuntan a SDK y
+runtimes ya disponibles. PROJ se distribuye desde el motor de coordenadas
+preparado por `stage_coordinate_engine.py`. GDAL incluye sus recursos de datos
+y las DLL necesarias en su propia carpeta para no mezclarlas con Qt.
+
+```powershell
+./tools/deploy_windows.ps1 -QtRoot $env:QT_ROOT -PythonExe $pythonBuild -StagingDirectory dist/ArchaeoHub-0.7.0 -GdalBinDirectory $gdalBin -GdalDataDirectory $gdalData
+./tools/build_inno.ps1 -PayloadDirectory dist/ArchaeoHub-0.7.0 -CompilerPath $iscc
+```
+
+La segunda orden requiere `ISCC.exe` de Inno Setup. El `.iss` prepara una
+instalación por usuario con accesos directos y desinstalador. Usa la carpeta
+`ArchaeoHub-Desktop` para coexistir con la instalación histórica de NSIS.
+Como alternativa de compilación conserva el instalador NSIS del proyecto:
+
+```powershell
+& $pythonBuild tools/build_installer.py --payload dist/ArchaeoHub-0.7.0 --nsis $makensis --icon resources/app.ico --output dist/ArchaeoHub-0.7.0-Setup-x64.exe
+```
+
+Para distribuir la misma carpeta como paquete portable con verificación CRC y
+SHA-256, ejecuta:
+
+```powershell
+& $pythonBuild tools/build_portable.py --payload dist/ArchaeoHub-0.7.0 --output dist/ArchaeoHub-0.7.0-Portable-x64.zip
+```
+
+Si ISCC no está disponible, el instalador alternativo de esta versión usa el
+compilador C# de .NET Framework de Windows y el ZIP portable ya verificado.
+El resultado instala por usuario y agrega accesos directos y un desinstalador.
+La aplicación incluida es la misma compilación Release de C++ y Qt.
+
+```powershell
+& $pythonBuild tools/build_portable_setup.py --zip dist/ArchaeoHub-0.7.0-Portable-x64.zip --output dist/ArchaeoHub-0.7.0-Setup-x64.exe
+```
+
+Para ejecutar las pruebas del preset, añade el `bin` del SDK Qt al `PATH` de
+esa terminal y configura `QT_PLUGIN_PATH` con su directorio de plugins. Para
+activar las pruebas SIG señala los ejecutables `ogr2ogr` y `ogrinfo` con
+`ARCHAEOHUB_OGR2OGR` y `ARCHAEOHUB_OGRINFO`, y usa `ARCHAEOHUB_PROJ_LIBRARY`
+y `ARCHAEOHUB_PROJ_DATA` para el runtime PROJ. Ejecuta `ctest --preset windows-release`.
+Los informes detallados QtTest quedan en `build/*-results.txt`. Las pruebas
+gráficas de paquete usan `ArchaeoWorkspace.exe --smoke-test --report informe.json`.
+Añade `--check-gis` para comprobar los componentes SIG desplegados y
+`--check-xlsx` con un libro sintético cuya única fila tenga la columna `pozo`
+con el identificador `0007`. Consulta el [informe de entrega](docs/ENTREGA_0.7.0.md)
+para conocer qué verificaciones se ejecutaron.
+
+## Referencia de construcción anterior
+
 Referencia: C++20, CMake >=3.24, Qt >=6.8 y Python 3.12. La entrega completa 0.5.4
 se validó en Windows x64 con MSVC y Qt 6.9.3. Los flujos de CI no acreditan por sí
 solos el funcionamiento completo en Linux/macOS.

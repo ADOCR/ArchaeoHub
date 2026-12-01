@@ -65,6 +65,7 @@ ApplicationWindow {
                 }
                 Item { height: 16 }
                 NavItem { Layout.fillWidth: true; text: qsTr("Proyectos"); symbol: "folder"; compact: window.compact; selected: hub.route==="projects"; onClicked: hub.navigate("projects") }
+                NavItem { Layout.fillWidth: true; text: qsTr("Espacio arqueológico"); symbol: "coordinates"; compact: window.compact; selected: hub.route==="archaeology"; onClicked: hub.navigate("archaeology") }
                 NavItem { Layout.fillWidth: true; text: qsTr("Favoritos"); symbol: "star"; compact: window.compact; selected: hub.route==="favorites"; onClicked: hub.navigate("favorites") }
                 NavItem { Layout.fillWidth: true; text: qsTr("Recientes"); symbol: "clock"; compact: window.compact; selected: hub.route==="recent"; onClicked: hub.navigate("recent") }
                 NavItem { Layout.fillWidth: true; text: tasks.activeCount>0 ? qsTr("Actividad · %1").arg(tasks.activeCount) : qsTr("Actividad"); symbol: "activity"; compact: window.compact; selected: hub.route==="activity"; onClicked: hub.navigate("activity") }
@@ -96,7 +97,7 @@ ApplicationWindow {
             }
             Loader {
                 id: page; Layout.fillWidth: true; Layout.fillHeight: true
-                sourceComponent: hub.route==="home" ? home : hub.route.startsWith("tool/") ? detail : hub.route==="projects" ? projects : hub.route==="activity" ? activity : hub.route==="settings" ? settings : hub.route==="about" ? about : toolsPage
+                sourceComponent: hub.route==="home" ? home : hub.route.startsWith("tool/") ? detail : hub.route==="projects" ? projects : hub.route==="archaeology" ? archaeologyPage : hub.route==="activity" ? activity : hub.route==="settings" ? settings : hub.route==="about" ? about : toolsPage
             }
         }
     }
@@ -117,6 +118,7 @@ ApplicationWindow {
         }
     } }
     Component { id: projects; ProjectsPage { onAddRequested: folderDialog.open(); onCreateRequested: newProject.open() } }
+    Component { id: archaeologyPage; ArchaeologyPage { controller: archaeologyWorkspace } }
     Component { id: activity; ActivityPage { onHashRequested: hashDialog.open() } }
     Component { id: settings; SettingsPage { onImportRequested: manifestDialog.open() } }
     Component { id: about; ScrollView {

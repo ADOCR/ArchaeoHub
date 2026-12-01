@@ -1,4 +1,4 @@
-param([string]$QtRoot=$env:QT_ROOT,[string]$PythonExe='',[string]$StagingDirectory='')
+param([string]$QtRoot=$env:QT_ROOT,[string]$PythonExe='',[string]$StagingDirectory='', [string]$GdalBinDirectory='', [string]$GdalDataDirectory='', [string]$GdalLibrary='gdal313.dll')
 $ErrorActionPreference='Stop'
 $hubRoot=Split-Path -Parent $PSScriptRoot
 $configPath=Join-Path $hubRoot '.local\build-environment.json'
@@ -26,6 +26,7 @@ Libraries=lib
 "@ | Set-Content -LiteralPath (Join-Path $qtTools 'qt.conf') -Encoding ascii
 $env:PATH=$qtToolBin+';'+(Join-Path $QtRoot 'bin')+';'+$env:PATH
 Copy-Item -LiteralPath (Join-Path $hubRoot 'build\ArchaeoHub.exe') -Destination $StagingDirectory -Force
+Copy-Item -LiteralPath (Join-Path $hubRoot 'build\ArchaeoWorkspace.exe') -Destination $StagingDirectory -Force
 Copy-Item -LiteralPath (Join-Path $hubRoot 'build\CoordinateWorker.exe') -Destination $StagingDirectory -Force
 foreach($module in @('catalog','coordinates','transcription','documents','inventory')){
     $engine=Join-Path $hubRoot ('build\modules\'+$module+'\engine')
@@ -39,6 +40,8 @@ if(-not(Test-Path -LiteralPath $spreadsheetEngine)){throw 'Build the spreadsheet
 Copy-Item -LiteralPath $spreadsheetEngine -Destination (Join-Path $StagingDirectory 'modules\coordinates') -Recurse -Force
 & (Join-Path $qtTools 'windeployqt.exe') --qtpaths (Join-Path $qtTools 'qtpaths.exe') --release --no-translations --compiler-runtime --no-quick-import --dir $StagingDirectory (Join-Path $StagingDirectory 'ArchaeoHub.exe')
 if($LASTEXITCODE -ne 0){throw 'Qt deployment failed.'}
+& (Join-Path $qtTools 'windeployqt.exe') --qtpaths (Join-Path $qtTools 'qtpaths.exe') --release --no-translations --compiler-runtime --no-quick-import --dir $StagingDirectory (Join-Path $StagingDirectory 'ArchaeoWorkspace.exe')
+if($LASTEXITCODE -ne 0){throw 'Qt Widgets deployment failed.'}
 $qmlTarget=Join-Path $StagingDirectory 'qml'
 function Copy-QmlModule([string]$RelativePath,[switch]$OnlyRootFiles){
     $source=Join-Path $qmlSource $RelativePath;$target=Join-Path $qmlTarget $RelativePath
@@ -50,7 +53,7 @@ function Copy-QmlModule([string]$RelativePath,[switch]$OnlyRootFiles){
 Copy-QmlModule 'QtQuick' -OnlyRootFiles
 Copy-QmlModule 'QtQuick\Controls' -OnlyRootFiles
 foreach($module in @('QtQml','QtCore','QtQuick\Controls\Basic','QtQuick\Controls\impl','QtQuick\Templates','QtQuick\Layouts','QtQuick\Window','QtQuick\Dialogs','QtQuick\Effects','QtQuick\NativeStyle','Qt\labs\folderlistmodel','Qt\labs\settings')){Copy-QmlModule $module}
-foreach($plugin in @('platforms\qwindows.dll','imageformats\qico.dll','imageformats\qjpeg.dll')){
+foreach($plugin in @('platforms\qwindows.dll','platforms\qoffscreen.dll','imageformats\qico.dll','imageformats\qjpeg.dll')){
     $target=Join-Path $StagingDirectory $plugin
     New-Item -ItemType Directory -Path (Split-Path -Parent $target) -Force | Out-Null
     Copy-Item -LiteralPath (Join-Path $pluginSource $plugin) -Destination $target -Force
@@ -65,13 +68,25 @@ QmlImports=qml
 '@ | Set-Content -LiteralPath (Join-Path $StagingDirectory 'qt.conf') -Encoding ascii
 & $PythonExe (Join-Path $PSScriptRoot 'copy_pe_dependencies.py') $StagingDirectory (Join-Path $QtRoot 'bin') $qtToolBin $config.projBinPath --exclude-tree modules
 if($LASTEXITCODE -ne 0){throw 'Dependency resolution failed.'}
+if($GdalBinDirectory){
+    $gisArguments=@((Join-Path $PSScriptRoot 'stage_gis_engine.py'),'--bin',$GdalBinDirectory,'--destination',(Join-Path $StagingDirectory 'modules\gis\engine'),'--library',$GdalLibrary)
+    if($GdalDataDirectory){$gisArguments+=@('--data',$GdalDataDirectory)}
+    & $PythonExe @gisArguments
+    if($LASTEXITCODE -ne 0){throw 'GDAL deployment failed.'}
+}
+$translationSource=Join-Path $QtRoot 'translations\qtbase_es.qm'
+if(-not(Test-Path -LiteralPath $translationSource)){$translationSource=Join-Path $QtRoot 'lib\qt6\translations\qtbase_es.qm'}
+if(Test-Path -LiteralPath $translationSource){
+    $translationTarget=Join-Path $StagingDirectory 'translations'; New-Item -ItemType Directory -Path $translationTarget -Force | Out-Null
+    Copy-Item -LiteralPath $translationSource -Destination $translationTarget -Force
+}
 $docsTarget=Join-Path $StagingDirectory 'docs';New-Item -ItemType Directory -Path $docsTarget -Force | Out-Null
 foreach($name in @('README.md','ARCHITECTURE.md','MODULES.md','BUILDING.md','DESIGN.md','LICENSE','CONTRIBUTING.md','SECURITY.md')){
     Copy-Item -LiteralPath (Join-Path $hubRoot $name) -Destination $StagingDirectory -Force
     $oldCopy=Join-Path $docsTarget $name
     if(Test-Path -LiteralPath $oldCopy -PathType Leaf){Remove-Item -LiteralPath $oldCopy}
 }
-foreach($name in @('MIGRATION_PLAN.md','AUDIT.md','DATABASE.md','COORDINATE_MODULE_PLAN.md','CRS_REVIEW.md','SOURCES.md','VALIDATION.md','CATALOG_PARITY_REVIEW.md','INVENTORY.md','INVENTORY_FORMS.md','MATERIAL_INTAKE_TEMPLATE.md','DOCUMENT_LIBRARY.md','PDF_WORKBENCH.md','TESTING.md','PUBLISHING.md')){
+foreach($name in @('MIGRATION_PLAN.md','AUDIT.md','DATABASE.md','COORDINATE_MODULE_PLAN.md','CRS_REVIEW.md','SOURCES.md','VALIDATION.md','CATALOG_PARITY_REVIEW.md','INVENTORY.md','INVENTORY_FORMS.md','MATERIAL_INTAKE_TEMPLATE.md','DOCUMENT_LIBRARY.md','PDF_WORKBENCH.md','TESTING.md','PUBLISHING.md','ARCHAEOLOGY_CONTRACTS.md','ARCHAEOLOGY_DATA.md','ARCHAEOLOGY_GIS.md','ARCHAEOLOGY_MEDIA.md','ARCHAEOLOGY_TASKS.md','GUIA_ARQUEOLOGICA.md','ARCHAEOLOGY_REVIEW.md','ENTREGA_0.7.0.md')){
     $source=Join-Path (Join-Path $hubRoot 'docs') $name
     if(Test-Path -LiteralPath $source){Copy-Item -LiteralPath $source -Destination $docsTarget -Force}
 }

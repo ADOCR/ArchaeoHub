@@ -1,4 +1,4 @@
-param([string]$QtRoot=$env:QT_ROOT,[string]$VisualStudioRoot='', [switch]$SkipTests)
+param([string]$QtRoot=$env:QT_ROOT,[string]$VisualStudioRoot='', [switch]$SkipTests, [ValidateRange(1,16)][int]$Jobs=1)
 $ErrorActionPreference='Stop'
 $workbenchRoot=Split-Path -Parent $PSScriptRoot
 $localConfiguration=Join-Path $workbenchRoot '.local\build-environment.json'
@@ -28,7 +28,7 @@ $commands=@(
     ('set "PATH='+$QtRoot+'\lib\qt6\bin;'+$QtRoot+'\bin;'+$ninja+';%PATH%"'),
     ('"'+$cmake+'" -S "'+$workbenchRoot+'" -B "'+(Join-Path $workbenchRoot 'build')+'" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="'+$QtRoot.Replace('\','/')+'"'+$projArgument),
     'if errorlevel 1 exit /b 1',
-    ('"'+$cmake+'" --build "'+(Join-Path $workbenchRoot 'build')+'" --parallel 4'),
+    ('"'+$cmake+'" --build "'+(Join-Path $workbenchRoot 'build')+'" --parallel '+$Jobs),
     'if errorlevel 1 exit /b 1'
 )
 if(-not $SkipTests){$commands+=@(

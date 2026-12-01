@@ -7,9 +7,22 @@
 #include <QGuiApplication>
 #include <QClipboard>
 #include <QtConcurrentRun>
+#include <QProcess>
 
 namespace workbench {
 void Hub::openLicenses(){openFile(QUrl::fromLocalFile(QDir(QCoreApplication::applicationDirPath()).filePath("THIRD_PARTY.md")));}
+bool Hub::openArchaeologyWorkspace(const QString &project){
+    auto program=QDir(QCoreApplication::applicationDirPath()).filePath("ArchaeoWorkspace");
+#ifdef Q_OS_WIN
+    program+=".exe";
+#endif
+    if(!QFileInfo(program).isFile()){message(tr("No se encuentra el espacio arqueológico. Revisa la distribución instalada."),true);return false;}
+    QProcess process;process.setProgram(program);process.setWorkingDirectory(QCoreApplication::applicationDirPath());
+    if (!project.isEmpty()) process.setArguments({"--project", project});
+    const bool started=process.startDetached();
+    message(started?tr("Se abrió el espacio arqueológico."):tr("No se pudo iniciar el espacio arqueológico."),!started);
+    return started;
+}
 Hub::Hub(Store &store,Registry &registry,Volumes &volumes,TaskManager &tasks,Logger &logger,const QString &name,const QString &version,QObject *parent)
     :QObject(parent),m_store(store),m_registry(registry),m_volumes(volumes),m_tasks(tasks),m_logger(logger),m_name(name),m_version(version){
     connect(&m_registry,&Registry::revised,this,[this]{++m_revision;emit changed();});
@@ -35,10 +48,11 @@ QVariantList Hub::commands() const {
         {QVariantMap{{"name",tr("Proyectos")},{"route","projects"},{"icon","folder"}}}};
     for(int i=0;i<m_registry.rowCount();++i){const auto t=m_registry.descriptor(m_registry.data(m_registry.index(i),Registry::IdRole).toString());
         rows<<QVariantMap{{"name",t.name},{"route","tool/"+t.id},{"icon",t.icon}};}
+    rows << QVariantMap{{"name",tr("Espacio arqueológico")},{"route","archaeology"},{"icon","coordinates"}};
     return rows;
 }
 void Hub::navigate(const QString &value){
-    if(!QStringList{"home","tools","projects","recent","favorites","activity","settings","about"}.contains(value)&&
+    if(!QStringList{"home","tools","projects","archaeology","recent","favorites","activity","settings","about"}.contains(value)&&
         !(value.startsWith("tool/")&&!m_registry.descriptor(value.mid(5)).id.isEmpty()))return;
     if(value==route())return;
     while(m_history.size()>m_historyIndex+1)m_history.removeLast();m_history<<value;++m_historyIndex;emit changed();
@@ -134,6 +148,9 @@ QString Hub::statusText(const QString &code) const{
     return tr("Esta herramienta todavía no está disponible.");
 }
 QString Hub::taskStateText(const QString &state) const{
+    if(state=="partial")return tr("Parcialmente completado");
+    if(state=="failed")return tr("Fallido");
+    if(state=="completed")return tr("Completado");
     if(state=="queued")return tr("En cola");if(state=="running")return tr("Procesando");if(state=="cancelling")return tr("Cancelando");
     if(state=="succeeded")return tr("Completado");if(state=="cancelled")return tr("Cancelado");if(state=="interrupted")return tr("Interrumpido");return tr("Error");
 }

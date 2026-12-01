@@ -392,3 +392,15 @@ estado, selección y vistas previas; PDFium, Tesseract y Antiword se cargan en
 el worker. Las operaciones y el consentimiento local se describen en
 [PDF_WORKBENCH.md](docs/PDF_WORKBENCH.md). No existe un servidor de control ni
 un servicio externo de firmas.
+
+## Espacio arqueológico 0.7.0
+
+El Hub QML ofrece acceso al ejecutable `ArchaeoWorkspace`, escrito en Qt Widgets.
+La interfaz recibe registros y llama a los servicios C++20. `ProjectStore`
+administra `project.sqlite`, las relaciones y el historial. `ImportService` y
+`MediaService` validan entradas específicas antes de escribir. `TaskService`
+persiste la cola en `tasks.sqlite` y ejecuta lotes con una conexión propia en el
+hilo trabajador. `GisService` carga PROJ al transformar y usa utilidades OGR
+aisladas para las capas locales y GeoPackage. El almacenamiento de un proyecto
+no depende del directorio de instalación. Véanse los
+[contratos del espacio arqueológico](docs/ARCHAEOLOGY_CONTRACTS.md).

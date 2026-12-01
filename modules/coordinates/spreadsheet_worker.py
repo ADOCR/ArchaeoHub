@@ -64,6 +64,66 @@ def text_cell(ws, value):
     return cell
 
 
+def read_archaeology_sheet(request):
+    """Conserva texto y formatos simples de ceros; señala celdas ambiguas por fila."""
+    import re
+    from openpyxl import load_workbook
+    path = Path(request["path"])
+    if path.suffix.lower() != ".xlsx" or path.stat().st_size > 32 * 1024 * 1024:
+        raise ValueError("file.xlsx_limit")
+    with zipfile.ZipFile(path) as archive:
+        entries = archive.infolist()
+        if len(entries) > 4096 or sum(e.file_size for e in entries) > 128 * 1024 * 1024:
+            raise ValueError("file.xlsx_limit")
+    workbook = load_workbook(path, read_only=True, data_only=False, keep_links=False)
+    try:
+        sheet = request.get("sheet") or workbook.sheetnames[0]
+        if sheet not in workbook.sheetnames:
+            raise ValueError("file.xlsx_sheet")
+        ws = workbook[sheet]
+        if (ws.max_column or 0) > 128 or (ws.max_row or 0) > 10001:
+            raise ValueError("file.xlsx_limit")
+        iterator = ws.iter_rows()
+        header = next(iterator, ())
+        columns = [cell_text(cell.value) for cell in header]
+        if not columns or len(set(columns)) != len(columns) or any(not c.strip() or c.startswith("__") for c in columns):
+            raise ValueError("file.xlsx_headers")
+        rows = []
+        total_cells = 0
+        total_text = 0
+        for row_number, cells in enumerate(iterator, 2):
+            if row_number > 10001 or len(cells) > 128:
+                raise ValueError("file.xlsx_limit")
+            if all(cell.value is None for cell in cells):
+                continue
+            row = {"__rowNumber": row_number, "__cells": {}}
+            errors = []
+            for column, cell in zip(columns, cells):
+                total_cells += 1
+                value = cell.value
+                original = value.isoformat() if hasattr(value, "isoformat") else value
+                row["__cells"][column] = {"value": original, "type": cell.data_type, "numberFormat": cell.number_format}
+                if cell.data_type in ("f", "e"):
+                    errors.append(f"La celda {cell.coordinate} contiene una fórmula o un error; conviértela en un valor revisado.")
+                if isinstance(value, (int, float)) and not isinstance(value, bool):
+                    if not math.isfinite(value) or abs(value) >= 1e15:
+                        errors.append(f"La celda {cell.coordinate} puede haber perdido precisión en Excel; usa texto para identificadores largos.")
+                    if isinstance(value, int) and value >= 0 and re.fullmatch(r"0+", cell.number_format or ""):
+                        value = str(value).zfill(len(cell.number_format))
+                if hasattr(value, "isoformat"):
+                    value = value.isoformat()
+                row[column] = "" if value is None else cell_text(value)
+                total_text += len(row[column])
+                if total_cells > 100_000 or total_text > 8 * 1024 * 1024:
+                    raise ValueError("file.xlsx_limit")
+            if errors:
+                row["__importError"] = " ".join(errors)
+            rows.append(row)
+        return {"columns": columns, "rows": rows, "sheet": sheet, "sheets": workbook.sheetnames}
+    finally:
+        workbook.close()
+
+
 def write_sheet(request):
     from openpyxl import Workbook
     destination = Path(request["path"])
@@ -103,7 +163,11 @@ def write_sheet(request):
     try:
         wb.save(temporary)
         with open(temporary, "rb+") as stream: os.fsync(stream.fileno())
-        os.link(temporary, destination)  # Publicación atómica que nunca sustituye un nombre existente.
+        # En Windows rename publica sin reemplazar y funciona en volúmenes sin enlaces duros.
+        if os.name == "nt":
+            os.rename(temporary, destination)
+        else:
+            os.link(temporary, destination)
     finally:
         Path(temporary).unlink(missing_ok=True)
         wb.close()
@@ -115,6 +179,7 @@ def dispatch(request):
     op = request.get("op")
     if op == "readSpreadsheet": return read_sheet(request)
     if op == "writeSpreadsheet": return write_sheet(request)
+    if op == "readArchaeologySpreadsheet": return read_archaeology_sheet(request)
     raise ValueError("engine.operation")
 
 

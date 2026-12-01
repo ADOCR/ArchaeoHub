@@ -1,0 +1,42 @@
+{
+  "version": 5,
+  "cmakeMinimumRequired": { "major": 3, "minor": 24, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "windows-release",
+      "displayName": "Windows x64 Release (terminal MSVC)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_PREFIX_PATH": "$env{QT_ROOT}",
+        "WORKBENCH_PROJ_INCLUDE_DIR": "$env{PROJ_INCLUDE_DIR}",
+        "WORKBENCH_TRANSCRIPTION_SDK": "$env{TRANSCRIPTION_SDK}",
+        "WORKBENCH_ORT_ROOT": "$env{ONNXRUNTIME_ROOT}",
+        "CMAKE_AUTOGEN_PARALLEL": "1",
+        "WORKBENCH_BUILD_INTEGRATION_TESTS": "OFF"
+      }
+    },
+    {
+      "name": "core-release",
+      "displayName": "Core y servicios sin SDK SIG o inferencia",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build-core",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_PREFIX_PATH": "$env{QT_ROOT}",
+        "WORKBENCH_BUILD_APP": "OFF",
+        "WORKBENCH_BUILD_INTEGRATION_TESTS": "OFF",
+        "CMAKE_AUTOGEN_PARALLEL": "1"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "windows-release", "configurePreset": "windows-release", "jobs": 1 },
+    { "name": "core-release", "configurePreset": "core-release", "jobs": 1 }
+  ],
+  "testPresets": [
+    { "name": "windows-release", "configurePreset": "windows-release", "output": { "outputOnFailure": true }, "execution": { "jobs": 1 }, "environment": { "QT_QPA_PLATFORM": "offscreen" } },
+    { "name": "core-release", "configurePreset": "core-release", "output": { "outputOnFailure": true }, "execution": { "jobs": 1 }, "environment": { "QT_QPA_PLATFORM": "offscreen" } }
+  ]
+}

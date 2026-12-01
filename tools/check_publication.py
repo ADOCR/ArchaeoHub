@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 IGNORED = {'local-pdf-store','.git','.local','.venv','venv','__pycache__','dist','out','third_party','models','modelos','data','datasets','outputs','.cache'}
 TOP_LEVEL = {'.github','app','core','services','shared','ui','modules','tests','tools','packaging','resources','docs','config'}
 ROOT_FILES = {'AGENTS.md','LICENSE','README.md','BUILDING.md','ARCHITECTURE.md','MODULES.md','DESIGN.md','THIRD_PARTY.md',
-              'CONTRIBUTING.md','SECURITY.md','CMakeLists.txt','resources.qrc','.gitignore','.gitattributes',
+              'CONTRIBUTING.md','SECURITY.md','CMakeLists.txt','CMakePresets.json','resources.qrc','.gitignore','.gitattributes',
               '.env.example','requirements.txt','requirements-build.txt','requirements-geodesy.txt','requirements-reading.txt'}
 ALLOWED_MODELS = {'modules/transcription/native/resources/nemo128.onnx','modules/transcription/native/resources/silero_vad.onnx'}
 BANNED_SUFFIXES = {'.exe','.dll','.so','.dylib','.pdb','.zip','.7z','.dmg','.appimage','.gguf','.ggml','.bin',

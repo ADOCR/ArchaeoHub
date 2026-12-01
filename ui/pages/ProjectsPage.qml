@@ -11,6 +11,7 @@ ColumnLayout {
     RowLayout {
         Layout.fillWidth: true
         Label { text: qsTr("Proyectos"); color: Theme.ink; font.pixelSize: Theme.h1; font.weight: Font.DemiBold; Layout.fillWidth: true }
+        ActionButton { text: qsTr("Espacio arqueológico"); symbol: "coordinates"; onClicked: hub.navigate("archaeology") }
         ActionButton { text: qsTr("Vincular carpeta"); symbol: "folder"; onClicked: page.addRequested() }
         ActionButton { text: qsTr("Nuevo proyecto"); symbol: "plus"; variant: "primary"; enabled: !hub.creatingProject; onClicked: page.createRequested() }
     }

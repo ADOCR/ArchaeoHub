@@ -66,12 +66,19 @@ Function .onInit
  SetShellVarContext current
  SetRegView 64
  ${IfNot} ${RunningX64}
-  MessageBox MB_ICONSTOP "Esta versión requiere Windows 10/11 de 64 bits."
+  MessageBox MB_ICONSTOP "Esta versión requiere Windows 11 de 64 bits."
   SetErrorLevel 1
   Abort
  ${EndIf}
  ${IfNot} ${AtLeastWin10}
-  MessageBox MB_ICONSTOP "Esta versión requiere Windows 10/11."
+  MessageBox MB_ICONSTOP "Esta versión requiere Windows 11."
+  SetErrorLevel 1
+  Abort
+ ${EndIf}
+ ReadRegStr $0 HKLM "SOFTWARE\Microsoft\Windows NT\CurrentVersion" "CurrentBuildNumber"
+ ${If} $0 < 22000
+  IfSilent +2
+   MessageBox MB_ICONSTOP "Esta versión requiere Windows 11 de 64 bits."
   SetErrorLevel 1
   Abort
  ${EndIf}
@@ -118,6 +125,8 @@ FunctionEnd
 Function CheckClosed
  Push "$INSTDIR\ArchaeoHub.exe"
  Call CheckBinaryClosed
+ Push "$INSTDIR\ArchaeoWorkspace.exe"
+ Call CheckBinaryClosed
  Push "$INSTDIR\CoordinateWorker.exe"
  Call CheckBinaryClosed
  Push "$INSTDIR\modules\catalog\engine\CatalogWorker.exe"
@@ -145,6 +154,7 @@ Section "ArchaeoHub"
  ${If} $TestMode != 1
   CreateDirectory "$SMPROGRAMS\${PRODUCT_NAME}"
   CreateShortCut "$SMPROGRAMS\${PRODUCT_NAME}\${PRODUCT_NAME}.lnk" "$INSTDIR\ArchaeoHub.exe" "" "$INSTDIR\ArchaeoHub.exe" 0
+  CreateShortCut "$SMPROGRAMS\${PRODUCT_NAME}\Espacio arqueológico.lnk" "$INSTDIR\ArchaeoWorkspace.exe" "" "$INSTDIR\ArchaeoWorkspace.exe" 0
   CreateShortCut "$DESKTOP\${PRODUCT_NAME}.lnk" "$INSTDIR\ArchaeoHub.exe" "" "$INSTDIR\ArchaeoHub.exe" 0
   CreateShortCut "$SMPROGRAMS\${PRODUCT_NAME}\Desinstalar.lnk" "$INSTDIR\uninstall.exe"
   WriteRegStr HKCU "${PRODUCT_KEY}" "InstallLocation" "$INSTDIR"
@@ -172,6 +182,8 @@ Function un.onInit
  ReadINIStr $TestMode "$INSTDIR\.workbench-install.ini" "Installation" "TestMode"
  Push "$INSTDIR\ArchaeoHub.exe"
  Call un.CheckBinaryClosed
+ Push "$INSTDIR\ArchaeoWorkspace.exe"
+ Call un.CheckBinaryClosed
  Push "$INSTDIR\CoordinateWorker.exe"
  Call un.CheckBinaryClosed
  Push "$INSTDIR\modules\catalog\engine\CatalogWorker.exe"
@@ -195,6 +207,7 @@ Section "Uninstall"
  ${EndIf}
  ${If} $TestMode != 1
   Delete "$SMPROGRAMS\${PRODUCT_NAME}\${PRODUCT_NAME}.lnk"
+  Delete "$SMPROGRAMS\${PRODUCT_NAME}\Espacio arqueológico.lnk"
   Delete "$SMPROGRAMS\${PRODUCT_NAME}\Desinstalar.lnk"
   RMDir "$SMPROGRAMS\${PRODUCT_NAME}"
   Delete "$DESKTOP\${PRODUCT_NAME}.lnk"

@@ -26,6 +26,10 @@ otros modelos ni se otorga una licencia propia sobre esas contribuciones.
 - **ONNX Runtime:** MIT; referencia 1.25.0, avisos incluidos.
 - **PROJ:** MIT; la base EPSG conserva condiciones propias. No hay proj.db ni
   rejillas en Git. El programa no habilita descargas de rejillas en segundo plano.
+- **GDAL/OGR:** el componente SIG local incluye `ogr2ogr`, `ogrinfo`, GDAL y sus
+  bibliotecas de runtime. Los archivos de datos conservan `LICENSE.TXT` del SDK.
+  `modules/gis/engine/runtime-manifest.json` registra el SHA-256 del contenido de
+  esa distribución. Los binarios de ese componente se ejecutan por separado.
 - **Python/Pillow/openpyxl/pillow-heif/et-xmlfile/pypdf:** avisos originales bajo
   resources/licenses; requirements identifica la referencia de desarrollo.
   Los codecs HEIF incluidos por un wheel tienen condiciones propias.

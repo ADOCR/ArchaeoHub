@@ -52,6 +52,7 @@ public:
     Q_INVOKABLE void openFile(const QUrl &file);
     Q_INVOKABLE void openFolder(const QUrl &folder);
     Q_INVOKABLE void openLicenses();
+    Q_INVOKABLE bool openArchaeologyWorkspace(const QString &project = {});
     Q_INVOKABLE void openRecentFile(int index);
     Q_INVOKABLE void hashFile(const QUrl &file);
     Q_INVOKABLE void reviewManifest(const QUrl &file);

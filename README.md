@@ -1,5 +1,19 @@
 # ArchaeoHub
 
+La versión 0.7.1 incorpora **Espacio arqueológico** en la barra lateral del Hub.
+Los registros, el mapa, las tareas y el intercambio de datos se usan en la
+interfaz Qt Quick de referencia. El acceso principal del instalador abre
+`ArchaeoHub.exe`. Consulta [el informe de integración](docs/ENTREGA_0.7.1.md).
+
+La versión 0.7.0 añade **Espacio arqueológico**, una aplicación Qt Widgets C++20
+para proyectos locales relacionados: pozos, contextos, catálogo, diarios, medios,
+conjuntos fotogramétricos/RTI y tareas recuperables. Se abre desde Inicio/Proyectos
+del Hub o con `ArchaeoWorkspace.exe`. Los módulos existentes continúan disponibles.
+
+Consulta la [guía en español](docs/GUIA_ARQUEOLOGICA.md), el
+[informe de entrega y límites](docs/ENTREGA_0.7.0.md) y los
+[contratos compartidos](docs/ARCHAEOLOGY_CONTRACTS.md).
+
 Hub de herramientas arqueológicas con **C++20, Qt 6 y QML**. Integra herramientas
 independientes dentro de una misma interfaz y mantiene el procesamiento local.
 

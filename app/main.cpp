@@ -5,6 +5,8 @@
 #include "services/TaskManager.h"
 #include "services/Registry.h"
 #include "ui/Hub.h"
+#include "ui/archaeology/ArchaeologyController.h"
+#include "core/archaeology/ProjectStore.h"
 #include "ui/ToolFilter.h"
 #include "ui/SymbolProvider.h"
 #include "modules/catalog/CatalogController.h"
@@ -115,7 +117,7 @@ int main(int argc,char **argv){
     app.setFont(systemFont);
     QQuickStyle::setStyle("Basic");QQuickWindow::setTextRenderType(QQuickWindow::QtTextRendering);
     QCommandLineParser parser;parser.setApplicationDescription("Modular archaeology workbench");parser.addHelpOption();parser.addVersionOption();
-    for(const auto &name:{"data-dir","report","screenshot","route","theme","configure-tool","launch-tool","program","interpreter","export-icon","width","height","create-project","parent-folder","catalog-source","catalog-output","catalog-site","catalog-operation","catalog-project","coordinate-request","coordinate-export","coordinate-ui-options","ui-network-probe","document-request","document-export","library-request","library-ui-request","inventory-request","inventory-open","pdf-request","pdf-tab","pdf-preview-id","inventory-appearance"})
+    for(const auto &name:{"data-dir","report","screenshot","route","theme","configure-tool","launch-tool","program","interpreter","export-icon","width","height","create-project","parent-folder","catalog-source","catalog-output","catalog-site","catalog-operation","catalog-project","coordinate-request","coordinate-export","coordinate-ui-options","ui-network-probe","document-request","document-export","library-request","library-ui-request","inventory-request","inventory-open","pdf-request","pdf-tab","pdf-preview-id","inventory-appearance","archaeology-project","archaeology-tab"})
         parser.addOption(QCommandLineOption(QStringList{name},QString("Value for %1").arg(name),"value"));
     parser.addOption({"self-check","Check installation without opening a window"});parser.addOption({"smoke-test","Render UI and exit"});
     parser.addOption({"palette","Open command palette during UI verification"});
@@ -130,6 +132,8 @@ int main(int argc,char **argv){
     parser.addOption({"inventory-forms","Show inventory form templates during isolated UI verification"});
     parser.addOption({"inventory-labels","Show inventory labels during isolated UI verification"});
     parser.addOption({"inventory-form-editor","Show the inventory field editor during isolated UI verification"});
+    parser.addOption({"archaeology-demo","Crear un proyecto sintético para comprobar el espacio integrado"});
+    parser.addOption({"archaeology-editor","Abrir el editor durante una comprobación de interfaz"});
     parser.addOption({"new-project-dialog","Open project creation preview during UI verification"});parser.process(app);
     QFile branding(":/resources/branding.json");branding.open(QIODevice::ReadOnly);const auto brand=QJsonDocument::fromJson(branding.readAll()).object();
     app.setApplicationDisplayName(brand.value("displayName").toString("ArchaeoHub"));
@@ -261,6 +265,35 @@ int main(int argc,char **argv){
             if(parser.isSet("coordinate-export"))coordinates.exportFile(QUrl::fromLocalFile(parser.value("coordinate-export")),"csv");
             const bool ok=started&&!coordinates.busy()&&!coordinates.error();auto report=coordinates.lastResult();report["ok"]=ok;report["message"]=coordinates.message();report["code"]=coordinates.technicalCode();writeReport(parser.value("report"),report);return ok?0:11;
         }
+        workbench::archaeology::ArchaeologyController archaeologyWorkspace;
+        if(parser.isSet("archaeology-demo")){
+            if(!parser.isSet("smoke-test")||!parser.isSet("data-dir"))return 11;
+            const auto folder=QUrl::fromLocalFile(dataDirectory);
+            if(!archaeologyWorkspace.open(folder,"QA-SYNTHETIC","Prueba de integración"))return 11;
+            const QVariantMap pit{{"kind","pit"},{"originalId","0007"},{"title","Pozo de prueba"},{"workState","executed"},{"reviewState","pending"},
+                {"data",QVariantMap{{"longitude",-84.1},{"latitude",9.95},{"sourceCrs","EPSG:4326"}}}};
+            if(!archaeologyWorkspace.execute("save",{{"record",pit},{"actor","QA"},{"reason","Datos sintéticos para verificar la integración"}}))return 11;
+            const auto pitId=archaeologyWorkspace.records().first().toMap().value("id");
+            const QVariantMap level{{"kind","context"},{"originalId","01"},{"title","Nivel de prueba"},{"parentId",pitId},
+                {"data",QVariantMap{{"depthTop",0},{"depthBottom",20},{"depthUnit","cm"}}}};
+            if(!archaeologyWorkspace.execute("save",{{"record",level},{"actor","QA"},{"reason","Contexto sintético"}}))return 11;
+            if(!archaeologyWorkspace.execute("transform",{{"id",pitId},{"actor","QA"}}))return 11;
+            if(!archaeologyWorkspace.execute("task",{{"action","enqueue"},{"name","Verificar ficha del pozo 0007"},{"type","manual"},
+                {"items",QVariantList{QVariantMap{{"title","Comprobar profundidad y registro fotográfico"},{"path","Revisión"}}}},
+                {"metadata",QVariantMap{{"responsible","QA"}}}}))return 11;
+            const auto projectDirectory=QDir(dataDirectory).filePath("QA-SYNTHETIC");
+            if(!archaeologyWorkspace.close())return 11;
+            {
+                workbench::archaeology::ProjectStore synthetic(projectDirectory);
+                synthetic.updateProject({{"revision",synthetic.project().value("revision")},{"demo",true}},"QA","Identificar datos de demostración");
+            }
+            if(!archaeologyWorkspace.open(QUrl::fromLocalFile(projectDirectory),{},{}))return 11;
+            hub.navigate("archaeology");
+        }
+        if(parser.isSet("archaeology-project")){
+            if(!archaeologyWorkspace.open(QUrl::fromLocalFile(parser.value("archaeology-project")),{},{}))return 11;
+            hub.navigate("archaeology");
+        }
         LocalUiNetworkFactory uiNetworkPolicy;QQmlApplicationEngine engine;engine.setNetworkAccessManagerFactory(&uiNetworkPolicy);engine.addImageProvider("symbols",new SymbolProvider);
         if(parser.isSet("ui-network-probe")){
             const QUrl probe(parser.value("ui-network-probe"));if(!parser.isSet("smoke-test")||probe.scheme()!="http"||probe.host()!="127.0.0.1")return 11;
@@ -276,10 +309,21 @@ int main(int argc,char **argv){
         engine.rootContext()->setContextProperty("documentLibrary",&documentLibrary);
         engine.rootContext()->setContextProperty("documentConversion",&documentConversion);
         engine.rootContext()->setContextProperty("inventory",&inventory);
+        engine.rootContext()->setContextProperty("archaeologyWorkspace",&archaeologyWorkspace);
         if(parser.isSet("route"))hub.navigate(parser.value("route"));
         engine.load(QUrl("qrc:/ui/Main.qml"));
         if(engine.rootObjects().isEmpty()){writeReport(parser.value("report"),{{"ok",false},{"qmlWarnings",QJsonArray::fromStringList(warningSnapshot())}});return 2;}
         auto window=qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        if(parser.isSet("archaeology-tab")||parser.isSet("archaeology-editor")){
+            if(!parser.isSet("smoke-test"))return 11;
+            QTimer::singleShot(150,&app,[&]{
+                auto page=window->findChild<QObject*>("archaeologyPage");
+                if(!page)return;
+                if(parser.isSet("archaeology-tab"))QMetaObject::invokeMethod(page,"showTab",Q_ARG(QVariant,QVariant(parser.value("archaeology-tab").toInt())));
+                if(parser.isSet("archaeology-editor")&&!archaeologyWorkspace.records().isEmpty())
+                    QMetaObject::invokeMethod(page,"edit",Q_ARG(QVariant,archaeologyWorkspace.records().first()));
+            });
+        }
         window->setIcon(app.windowIcon());
         QObject::connect(&instanceServer,&QLocalServer::newConnection,window,[&]{while(instanceServer.hasPendingConnections()){
             auto socket=instanceServer.nextPendingConnection();socket->setReadBufferSize(64);
@@ -476,8 +520,10 @@ int main(int argc,char **argv){
                      mode=="contrast"?appearanceCheck["selectionPreserved"].toBool()&&ink=="#17365d":mode=="custom-apply"?ink=="#49305f":ink=="#183f7a");
             }
             const bool moduleReady=appearanceReady&&formsReady&&qrReady&&editorReady&&pdfPreviewReady&&!pdfWorkspace.busy()&&!catalog.busy()&&!coordinates.busy()&&!documentLibrary.busy()&&!documentConversion.busy()&&!inventory.busy()&&(!parser.isSet("inventory-open")||inventory.opened())&&(!parser.isSet("library-ui-request")||(conversionUi?documentConversion.hasPlan():documentLibrary.hasPlan()))&&(!libraryUiRequest["research"].toBool()||documentLibrary.hasAnalysis())&&(!parser.isSet("catalog-source")||catalog.opened())&&(!parser.isSet("catalog-project")||catalog.opened())&&(hub.route()!="tool/workbench.transcription"||transcription.ready());
-            writeReport(parser.value("report"),{{"ok",saved&&moduleReady&&warningSnapshot().isEmpty()},{"startupMs",readyMs},{"route",hub.route()},
-                {"qmlWarnings",QJsonArray::fromStringList(warningSnapshot())},{"qrAppearance",appearanceCheck},{"inventoryFormsReady",formsReady},{"inventoryQrReady",qrReady},{"inventoryQrStatus",qrItem?qrItem->property("status").toInt():-1},{"inventoryEditorReady",editorReady},{"pdfPreviewReady",pdfPreviewReady},{"pdfAccess",pdfAccess},{"glassSurfaces",glassSurfaces},{"graphicsApi",int(window->rendererInterface()->graphicsApi())},{"uiNetworkRequestsBlocked",uiNetworkPolicy.blocked->load()},{"buttonStyles",buttonStyles},{"coordinateUi",coordinateUi},{"catalogZoom",zoomCheck},{"screenshotSaved",saved},{"windowIconSet",!window->icon().isNull()},{"transcriptionReady",transcription.ready()},{"inventoryOpened",inventory.opened()},{"inventoryRecords",inventory.state().value("stats").toMap().value("records").toInt()},{"libraryReady",documentLibrary.readyCount()},{"libraryTopics",documentLibrary.topics().size()},{"catalogOpened",catalog.opened()},{"catalogSite",catalog.state().value("site").toString()}});app.exit(saved&&moduleReady&&warningSnapshot().isEmpty()?0:5);
+            const bool archaeologyReady=hub.route()!="archaeology"||window->findChild<QObject*>("archaeologyPage");
+            writeReport(parser.value("report"),{{"ok",saved&&moduleReady&&archaeologyReady&&warningSnapshot().isEmpty()},{"startupMs",readyMs},{"route",hub.route()},
+                {"archaeology",QJsonObject{{"pageReady",archaeologyReady},{"records",archaeologyWorkspace.records().size()},{"tasks",archaeologyWorkspace.tasks().size()},{"projectOpen",!archaeologyWorkspace.project().isEmpty()}}},
+                {"qmlWarnings",QJsonArray::fromStringList(warningSnapshot())},{"qrAppearance",appearanceCheck},{"inventoryFormsReady",formsReady},{"inventoryQrReady",qrReady},{"inventoryQrStatus",qrItem?qrItem->property("status").toInt():-1},{"inventoryEditorReady",editorReady},{"pdfPreviewReady",pdfPreviewReady},{"pdfAccess",pdfAccess},{"glassSurfaces",glassSurfaces},{"graphicsApi",int(window->rendererInterface()->graphicsApi())},{"uiNetworkRequestsBlocked",uiNetworkPolicy.blocked->load()},{"buttonStyles",buttonStyles},{"coordinateUi",coordinateUi},{"catalogZoom",zoomCheck},{"screenshotSaved",saved},{"windowIconSet",!window->icon().isNull()},{"transcriptionReady",transcription.ready()},{"inventoryOpened",inventory.opened()},{"inventoryRecords",inventory.state().value("stats").toMap().value("records").toInt()},{"libraryReady",documentLibrary.readyCount()},{"libraryTopics",documentLibrary.topics().size()},{"catalogOpened",catalog.opened()},{"catalogSite",catalog.state().value("site").toString()}});app.exit(saved&&moduleReady&&archaeologyReady&&warningSnapshot().isEmpty()?0:5);
         });smokeTimer->start();}
         return app.exec();
     }catch(const std::exception &error){
