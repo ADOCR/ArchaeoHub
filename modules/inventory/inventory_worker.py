@@ -420,6 +420,13 @@ def export(request):
     return {'output':str(output),'sha256':digest(output),'records':len(rows),'stats':stats}
 
 def dispatch(request):
+    if str(request.get('op','')).startswith('explore.'):
+        cancelled(request)
+        from inventory_explorer import dispatch as dispatch_explorer
+        try:return dispatch_explorer(request)
+        except sqlite3.OperationalError as exc:
+            cancelled(request)
+            raise ValueError('No se pudo consultar el inventario. Revisa que el archivo esté disponible y sin bloquear.') from exc
     if str(request.get('op','')).startswith(('forms.','labels.')):
         cancelled(request)
         from inventory_forms import dispatch as dispatch_forms
