@@ -252,6 +252,20 @@ class LabContracts(unittest.TestCase):
         self.lab('situation', records=[a], situation='analysis', part=True, weight=2); self.assertEqual(weight('b.xlsx'), (None, True)); self.assertEqual(float(self.data(a)['peso_g']), 10)
         self.lab('recount', records=[a], weight=8); self.assertEqual(weight('c.xlsx'), (8, False))
 
+    def test_absent_material_is_not_prepared_for_delivery(self):
+        from openpyxl import load_workbook
+        ids = [self.add(caja=str(i), q_cer='1') for i in range(5)]
+        def exported(name):
+            output = self.root / name; worker.dispatch({'op': 'export', 'database': str(self.db), 'output': str(output)}); book = load_workbook(output)
+            sheet = book['MNCR Anexo 3 - Fragmentarias']; boxes = {r[0].value for r in sheet.iter_rows(min_row=2)}
+            outside = {r[0].value for r in book['Laboratorio - Fuera'].iter_rows(min_row=2)} if 'Laboratorio - Fuera' in book.sheetnames else set()
+            rows = book['Inventario'].max_row - 1; book.close(); return boxes, outside, rows
+        for rid, kind in zip(ids, ('analysis', 'loan', 'missing', 'delivered')):
+            self.lab('situation', records=[rid], situation=kind, reason='x')
+        self.assertEqual(exported('a.xlsx'), ({'3', '4'}, set(ids[:3]), 5))
+        self.lab('situation', records=ids[:2], situation='returned'); self.lab('situation', records=[ids[2]], situation='found')
+        self.assertEqual(exported('b.xlsx'), ({'0', '1', '2', '3', '4'}, set(), 5))
+
     def test_situations_and_delivery_snapshot(self):
         a = self.add(caja='1', q_cer='3'); b = self.add(caja='1', collection_type='carbon')
         self.lab('situation', records=[b], situation='analysis', note='C14'); self.assertEqual(self.status(b), 'analysis')

@@ -373,8 +373,8 @@ def export(request):
         rows=[json.loads(x[0]) for x in con.execute('SELECT data FROM records ORDER BY rowid')]
         metadata={k:json.loads(v) for k,v in con.execute('SELECT key,value FROM metadata')}
         sources=list(con.execute('SELECT path,sha256,imported_at FROM sources'))
-        from inventory_lab import export_sheets,withdrawn_ids,stale_weights
-        laboratory=export_sheets(con);withdrawn=withdrawn_ids(con)
+        from inventory_lab import export_sheets,not_delivered,stale_weights
+        laboratory=export_sheets(con);withdrawn=not_delivered(con)
         stale=stale_weights(con)-set(withdrawn)
     if not rows:raise ValueError('No hay registros para exportar.')
     headers=list(dict.fromkeys(k for row in rows for k in row));stats=statistics(rows)
@@ -407,7 +407,7 @@ def export(request):
             sheet('Procedencia',['Ruta','SHA256','Fecha de importación'],sources)
             sheet('Proyecto',['Campo','Valor'],list(metadata.items()))
             for collection,form in MNCR_FORMS.items():
-                # Lo que ya salió del inventario activo no se prepara para entregar.
+                # Lo que salió o no está en el laboratorio no se prepara para entregar.
                 matching=[r for r in rows if r.get('collection_type')==collection and r.get('registro') not in withdrawn]
                 head=[c for c,_ in form['columns']]
                 sheet(form['sheet'],head,[mncr_row(collection,{**r,'peso_g':None} if r.get('registro') in stale else r,metadata) for r in matching])

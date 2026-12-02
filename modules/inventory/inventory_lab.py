@@ -16,8 +16,10 @@ STATUS = {'': 'En laboratorio', 'proposed': 'Apartado: descarte solicitado', 'au
           'natural': 'Fuera: no es material arqueológico', 'discarded': 'Descartado con autorización',
           'analysis': 'En análisis', 'loan': 'En préstamo o en otro lugar', 'missing': 'Faltante',
           'consumed': 'Consumido en análisis', 'delivered': 'Entregado', 'reintegrated': 'Reintegrado a su registro de origen'}
-# Ya no están en su envase ni se preparan para entregar.
+# Ya no están en su envase.
 WITHDRAWN = ('natural', 'discarded', 'consumed', 'reintegrated')
+# No se preparan para entregar: además de lo anterior, lo que hoy no está en el laboratorio.
+NOT_DELIVERED = (*WITHDRAWN, 'analysis', 'loan', 'missing')
 # tipo: (nombre, estados de partida, estado final). None: cualquiera, o conserva el actual.
 SITUATIONS = {
     'analysis': ('Sale a análisis', ('',), 'analysis'),
@@ -810,10 +812,10 @@ def record_lab(con, rid):
             'events': [{k: e[k] for k in ('name', 'at', 'responsible', 'reason', 'note', 'moved', 'parts', 'reference', 'reverted')} for e in history(con, {'record': rid})['rows'][:20]]}
 
 
-def withdrawn_ids(con):
+def not_delivered(con):
     if not exists(con):
         return {}
-    return {r: STATUS[s] for r, s in con.execute('SELECT record_id,status FROM lab_records WHERE status IN (%s)' % ','.join('?' * len(WITHDRAWN)), WITHDRAWN)}
+    return {r: STATUS[s] for r, s in con.execute('SELECT record_id,status FROM lab_records WHERE status IN (%s)' % ','.join('?' * len(NOT_DELIVERED)), NOT_DELIVERED)}
 
 
 def stale_weights(con):

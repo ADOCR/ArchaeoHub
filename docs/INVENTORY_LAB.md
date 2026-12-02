@@ -30,13 +30,13 @@ importados, para no alterar su fuente.
 Las salidas parciales no reducen el conteo guardado: el balance las resta. Las cantidades
 analíticas de Resumen y Análisis tampoco cambian al descartar. Los formularios MNCR del
 Excel dejan fuera lo que salió por completo (no arqueológico, descartado, consumido o
-reintegrado); **Laboratorio - Fuera** lo enumera. «Dentro Art. #» sigue en blanco.
+reintegrado) y los registros enteros en análisis, en préstamo o faltantes, hasta que se anote
+su regreso o aparición; **Laboratorio - Fuera** los enumera. «Dentro Art. #» sigue en blanco.
 
 Un descarte realizado no se deshace. Los demás pasos se deshacen si nada posterior depende
 de ellos. Al deshacer una separación, el registro creado queda vacío como «reintegrado».
 Tras una salida parcial, la casilla de peso MNCR queda vacía y **Laboratorio - Peso por
 revisar** enumera el registro hasta que se anote el nuevo peso.
-Faltantes, análisis y préstamos siguen en las hojas MNCR.
 
 El peso de la ficha original no cambia al separar; si el registro tiene `peso_g`, se divide
 con lo que escriba la persona.
