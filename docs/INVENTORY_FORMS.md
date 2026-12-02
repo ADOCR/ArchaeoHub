@@ -36,7 +36,8 @@ envase más cercano: una bolsita sin ubicación propia usa la de su bolsa o caja
 Consultar una caja incluye los materiales de sus descendientes.
 
 La lectura y la consulta se hacen en **Localizar y explorar**: ver
-[INVENTORY_EXPLORER.md](INVENTORY_EXPLORER.md).
+[INVENTORY_EXPLORER.md](INVENTORY_EXPLORER.md). Movimientos y descartes:
+[INVENTORY_LAB.md](INVENTORY_LAB.md).
 
 Los colores conservan módulos oscuros, fondo claro, contraste mínimo 4,5:1 y
 margen de cuatro módulos. Comprueba una etiqueta impresa antes de producir un

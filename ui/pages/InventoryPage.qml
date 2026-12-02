@@ -135,7 +135,8 @@ ColumnLayout {
         contentItem: ColumnLayout { spacing: 8
             Label { text: detailDialog.info.location?qsTr("Ubicación física: %1").arg(detailDialog.info.location):qsTr("Sin ubicación física registrada"); color: Theme.body; textFormat: Text.PlainText; wrapMode: Text.Wrap; Layout.fillWidth: true }
             Label { visible: !!detailDialog.info.imported; text: qsTr("Este registro viene de una tabla importada; no se corrige aquí para conservar su procedencia."); color: Theme.muted; wrapMode: Text.Wrap; Layout.fillWidth: true }
-            ActionButton { visible: !detailDialog.info.imported; text: qsTr("Corregir…"); variant: "primary"; enabled: !inventory.busy&&detailDialog.info.id===detailDialog.record; onClicked: page.correct(detailDialog.info) }
+            Label { visible: !!detailDialog.info.withdrawn; text: qsTr("Situación: %1").arg(detailDialog.info.status||""); color: Theme.warning; wrapMode: Text.Wrap; Layout.fillWidth: true }
+            ActionButton { visible: !detailDialog.info.imported&&!detailDialog.info.withdrawn; text: qsTr("Corregir…"); variant: "primary"; enabled: !inventory.busy&&detailDialog.info.id===detailDialog.record; onClicked: page.correct(detailDialog.info) }
             ScrollView { Layout.fillWidth: true; Layout.fillHeight: true; TextArea { id: detail; readOnly: true; textFormat: TextEdit.PlainText; wrapMode: TextEdit.Wrap; color: Theme.body; font.pixelSize: Theme.caption } }
         }
     }

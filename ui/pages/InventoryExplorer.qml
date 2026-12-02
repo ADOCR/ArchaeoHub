@@ -12,6 +12,7 @@ ColumnLayout {
     signal labelRequested(var label)
     signal recordRequested(string record, var row)
     signal attachmentRequested(string attachment)
+    signal labRequested(var values, string action)
 
     property var view: ({})
     property var current: ({action: "browse", values: {}})
@@ -173,7 +174,7 @@ ColumnLayout {
     Connections { target: inventory
         // Tras corregir o ingresar en otra parte, la consulta se actualiza sin perder el lugar.
         function onCompleted(ok) {
-            if(!ok||["add","import","forms.submit","forms.amend","forms.updateRecord","labels.location"].indexOf(inventory.operation)<0)return
+            if(!ok||["add","import","forms.submit","forms.amend","forms.updateRecord","labels.location","lab.move","lab.split","lab.discard","lab.resolve","lab.situation","lab.recount","lab.reclassify","lab.revert","lab.link","lab.unlink"].indexOf(inventory.operation)<0)return
             root.stale=true;root.facets={operacion:[],pozo:[],nivel_std:[]}
             if(root.visible)root.refresh()
         }
@@ -245,6 +246,12 @@ ColumnLayout {
                         }
                         StatusBadge { visible: root.view.view==="container"; Layout.alignment: Qt.AlignTop; positive: !!root.view.location&&root.view.location.state!=="none"; text: !root.view.location||root.view.location.state==="none"?qsTr("Sin ubicación"):root.view.location.state==="own"?qsTr("Localizada"):qsTr("Ubicación heredada") }
                     }
+                    Rectangle { visible: !!root.view.retired; Layout.fillWidth: true; implicitHeight: gone.implicitHeight+20; radius: 8; color: Theme.surface2; border.color: Theme.warning
+                        ColumnLayout { id: gone; anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 10; spacing: 6
+                            Label { objectName: "inventoryRetired"; text: root.view.retired?qsTr("Fuera de uso. Su contenido pasó a %1.").arg(root.view.retired.title):""; textFormat: Text.PlainText; color: Theme.ink; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                            ActionButton { text: root.view.retired?qsTr("Abrir %1").arg(root.view.retired.title):""; onClicked: root.openContainer(root.view.retired.id) }
+                        }
+                    }
                     Flow { visible: root.view.view==="container"; Layout.fillWidth: true; spacing: 8
                         Repeater { model: [{n:root.view.containerCount,t:qsTr("envases dentro")},{n:root.view.recordCount,t:qsTr("registros en total")},{n:root.view.directCount,t:qsTr("directos, sin otra bolsa")},{n:root.view.photoCount,t:qsTr("fotografías")}]
                             delegate: Rectangle { required property var modelData; width: 136; height: tile.implicitHeight+14; radius: 8; color: Theme.surface2
@@ -257,6 +264,7 @@ ColumnLayout {
                     }
                     Caption { visible: (root.view.collectionCounts||[]).length>0; text: (root.view.collectionCounts||[]).map(c=>c.name+": "+c.count).join(" · ")+qsTr(" (registros, no piezas)") }
                     Flow { visible: root.view.view==="container"; Layout.fillWidth: true; spacing: 6
+                        ActionButton { visible: !root.view.retired; text: qsTr("Trabajar en laboratorio…"); variant: "primary"; onClicked: root.labRequested({container:root.view.id},"move") }
                         ActionButton { text: qsTr("Etiqueta, QR y ubicación…"); onClicked: root.labelRequested({id:root.view.label,payload:root.view.payload}) }
                         ActionButton { visible: root.view.containerCount>0; text: root.view.scope==="direct"?qsTr("Incluir lo de sus bolsas"):qsTr("Sólo lo que está directo"); onClicked: root.filter("scope",root.view.scope==="direct"?"":"direct") }
                     }
@@ -327,6 +335,7 @@ ColumnLayout {
                     ColumnLayout { width: inspector.availableWidth-6; spacing: 10
                         readonly property var item: root.record||({photos:[],documents:[],forms:[],fields:[],pending:[],categories:[]})
                         id: sheet
+                        readonly property var lab: item.lab||({})
                         Label { text: sheet.item.title||""; textFormat: Text.PlainText; color: Theme.ink; font.pixelSize: Theme.h2; font.weight: Font.DemiBold; wrapMode: Text.Wrap; Layout.fillWidth: true }
                         Caption { text: (sheet.item.collectionName||"")+" · "+(sheet.item.granularityNote||"") }
                         Rectangle { visible: sheet.item.photos.length>0; Layout.fillWidth: true; Layout.preferredHeight: 200; color: "transparent"
@@ -349,6 +358,10 @@ ColumnLayout {
                         Flow { visible: (sheet.item.path||[]).length>0; Layout.fillWidth: true; spacing: 4
                             Repeater { model: sheet.item.path||[]; delegate: ActionButton { required property var modelData; text: modelData.title; onClicked: root.openContainer(modelData.id) } }
                         }
+                        Label { visible: !!sheet.lab.status; text: sheet.lab.statusName||""; color: Theme.warning; font.weight: Font.DemiBold; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                        Fact { name: qsTr("Ingresado en"); value: sheet.lab.entered||"" }
+                        Fact { name: qsTr("Separado de"); value: sheet.lab.parentTitle||"" }
+                        Repeater { model: sheet.lab.links||[]; delegate: ActionButton { required property var modelData; text: modelData.kind+" "+modelData.title+" ("+modelData.certainty+")"; textElide: Text.ElideRight; Layout.maximumWidth: sheet.width; onClicked: root.openRecord(modelData.record) } }
                         Fact { name: qsTr("Materia prima observada"); value: sheet.item.collection==="artefactos"?(root.known(sheet.item.material)?sheet.item.material:qsTr("Sin registrar")):"" }
                         Fact { name: qsTr("Clasificación"); value: root.known(sheet.item.classification)?sheet.item.classification:"" }
                         Fact { name: qsTr("Descripción"); value: root.known(sheet.item.description)?sheet.item.description:"" }
@@ -359,9 +372,13 @@ ColumnLayout {
                         Fact { name: qsTr("Observaciones"); value: root.known(sheet.item.notes)?sheet.item.notes:"" }
                         Fact { name: qsTr("Identificador"); value: sheet.item.id||"" }
                         Flow { Layout.fillWidth: true; spacing: 6
+                            ActionButton { text: qsTr("Trabajar en laboratorio…"); variant: "primary"; onClicked: root.labRequested({records:[sheet.item.id]},"move") }
+                            ActionButton { text: qsTr("Asociar…"); onClicked: root.labRequested({records:[sheet.item.id],record:sheet.item.id},"link") }
                             ActionButton { text: qsTr("Abrir registro original…"); enabled: !inventory.busy; onClicked: root.recordRequested(sheet.item.id,sheet.item.row) }
                             ActionButton { text: qsTr("Etiqueta y QR…"); onClicked: root.labelRequested({id:sheet.item.label,payload:sheet.item.payload}) }
                         }
+                        Label { visible: (sheet.lab.events||[]).length>0; text: qsTr("Recorrido en laboratorio"); color: Theme.ink; font.weight: Font.DemiBold }
+                        Repeater { model: sheet.lab.events||[]; delegate: Caption { required property var modelData; text: String(modelData.at).slice(0,10)+" · "+modelData.name+(modelData.reverted?qsTr(" (revertido)"):"")+[modelData.moved,modelData.parts,modelData.reason,modelData.note,modelData.reference].filter(t=>t).map(t=>" · "+t).join("") } }
                         Caption { visible: !!sheet.item.source; text: sheet.item.source?qsTr("Importado de %1 el %2").arg(sheet.item.source.name).arg(String(sheet.item.source.at).slice(0,10)):"" }
                         Repeater { model: sheet.item.documents; delegate: ActionButton { required property var modelData; text: qsTr("Exportar adjunto: %1").arg(modelData.name); textElide: Text.ElideMiddle; Layout.maximumWidth: sheet.width; enabled: !modelData.missing&&!inventory.busy; onClicked: root.attachmentRequested(modelData.id) } }
                         Repeater { model: sheet.item.forms
