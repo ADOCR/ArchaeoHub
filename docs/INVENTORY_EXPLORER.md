@@ -60,7 +60,9 @@ cerrar (máximo 300 MB), hasta 80 megapíxeles. Una foto dañada no impide ver l
 
 ## Límites y trabajo futuro
 
-- HEIC no se muestra: el motor instalado no incluye ese códec; se puede exportar.
+- HEIC/HEIF de teléfonos se muestra con su orientación, mediante pillow-heif (el mismo
+  del Catálogo). El wheel incluye libheif, libde265 y x265, con licencias propias: véase
+  THIRD_PARTY.md y `engine/licenses/pillow-heif`. El adjunto original no se convierte.
 - Los adjuntos se cargan con las fichas existentes; aquí no se añaden.
 - El módulo de fotografías del Espacio arqueológico es otra base y no se enlaza aquí.
 - Futuro: auditoría de estantes por lectura, historial de movimientos, préstamos y
@@ -71,7 +73,11 @@ cerrar (máximo 300 MB), hasta 80 megapíxeles. Una foto dañada no impide ver l
 ```powershell
 python -m unittest discover -s tests -p 'inventory*tests.py' -v
 python tools/build_inventory_engine.py
+python -m pip install --only-binary=:all: zxing-cpp==3.1.1
+python tools/verify_inventory_forms.py --payload <paquete> --workdir <carpeta nueva>
 ```
+
+`zxing-cpp` sólo sirve para verificar; no se incluye en el programa.
 
 `native_controller_tests inventoryExplorerReadsWithoutBlockingEntry` usa el motor
 empaquetado. `ArchaeoHub --smoke-test --inventory-open <sintético> --inventory-explore

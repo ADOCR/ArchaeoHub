@@ -70,7 +70,7 @@ def is_photo(head, name):
     head = head or b''
     if head[:3] == b'\xff\xd8\xff' or head[:8] == b'\x89PNG\r\n\x1a\n' or head[:6] in (b'GIF87a', b'GIF89a') or head[:2] == b'BM' \
             or head[:4] in (b'II*\x00', b'MM\x00*') or (head[:4] == b'RIFF' and head[8:12] == b'WEBP') \
-            or (head[4:8] == b'ftyp' and head[8:12] in (b'heic', b'heix', b'mif1', b'msf1', b'hevc')):
+            or (head[4:8] == b'ftyp' and head[8:12] in (b'heic', b'heix', b'heim', b'heis', b'hevc', b'hevx', b'mif1', b'msf1')):
         return True
     return str(name).lower().endswith(PHOTO_SUFFIXES)
 
@@ -507,7 +507,7 @@ def render(con, identifier, size, folder, request):
                 from pillow_heif import register_heif_opener
                 register_heif_opener()
             except ImportError:
-                raise Notice('Este visor no incluye el formato HEIC. Exporta el adjunto para verlo.')
+                raise Notice('Falta el componente para ver fotos HEIC. Reinstala ArchaeoHub o exporta el adjunto.')
         Image.init()
         with warnings.catch_warnings():
             warnings.simplefilter('error', Image.DecompressionBombWarning)

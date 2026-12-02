@@ -79,6 +79,17 @@ def main():
     assert resolved['location']=='Depósito A / Estante 2' and len(resolved['records'])==1
     call('no-overwrite','labels.export',{'label':box['id'],'output':str(root/'Etiqueta.svg')},ok=False)
     call('reject-external','labels.resolve',{'payload':'https://example.invalid'},ok=False)
+    import pillow_heif
+    pillow_heif.register_heif_opener()
+    heic=root/'Foto sintética.HEIC';Image.new('RGB',(800,600),'#a4563a').save(heic,format='HEIF')
+    call('submit-heic','forms.submit',{'form':form['id'],'revision':1,'values':{**values,'attachment':str(heic)}})
+    media=root/'Miniaturas';media.mkdir()
+    located=call('explore-locate','explore.locate',{'text':box['payload']})['explorer']
+    assert located['title']=='Caja 01' and located['photoCount']==1
+    photo=next(r['photo'] for r in located['records']['rows'] if r['photo'])
+    shown=call('explore-heic','explore.photo',{'attachment':photo},mediaDir=str(media))['photo']
+    with Image.open(media/shown['file']) as image:assert image.size==(800,600)
+    call('explore-foreign','explore.locate',{'text':'archaeohub:inventory:incompleto'},ok=False)
     backup=root/'Respaldo.ahinv';call('backup','forms.backup',{'output':str(backup)})
     moved=root/'Otra unidad';moved.mkdir();database=moved/'Inventario trasladado.ahinv';shutil.copy2(backup,database)
     assert call('resolve-moved','labels.resolve',{'payload':box['payload']})['selection']['location']==resolved['location']

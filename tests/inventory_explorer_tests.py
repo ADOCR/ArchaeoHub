@@ -205,6 +205,28 @@ class ExplorerContracts(unittest.TestCase):
         rid = self.artifact(form, number='2', contents_photo=str(big))
         with self.assertRaisesRegex(ValueError, 'megap'): self.call('explore.photo', attachment=self.explore('record', record=rid)['record']['photo'])
 
+    def test_iphone_heic_photo_is_shown_upright(self):
+        try:
+            import pillow_heif
+        except ImportError:
+            self.skipTest('pillow-heif no está instalado.')
+        pillow_heif.register_heif_opener()
+        # Cuadrante rojo arriba a la izquierda; la orientación 6 lo lleva arriba a la derecha.
+        source = Image.new('RGB', (800, 600), '#2040c0'); source.paste('#d02020', (0, 0, 400, 300))
+        exif = Image.Exif(); exif[274] = 6; exif.get_ifd(0x8769)[36867] = '2026:12:01 10:20:30'
+        path = self.root / 'IMG_0001.HEIC'; source.save(path, format='HEIF', exif=exif.tobytes(), quality=90)
+        original = path.read_bytes(); form = self.form(); rid = self.artifact(form, number='1', contents_photo=str(path))
+        broken = self.root / 'rota.heic'; broken.write_bytes(original[:200])
+        bad = self.artifact(form, number='2', contents_photo=str(broken))
+        info = self.call('explore.photo', attachment=self.explore('record', record=rid)['record']['photo'])['photo']
+        self.assertEqual((info['format'], info['taken']), ('HEIF', '2026-12-01 10:20'))
+        with Image.open(self.media / info['file']) as image:
+            self.assertEqual(image.size, (600, 800)); red = image.getpixel((450, 100)); blue = image.getpixel((150, 100))
+        self.assertGreater(red[0], red[2]); self.assertGreater(blue[2], blue[0])
+        with self.assertRaisesRegex(ValueError, 'dañada'):
+            self.call('explore.photo', attachment=self.explore('record', record=bad)['record']['photo'])
+        self.assertEqual(self.sql('SELECT content FROM form_attachments WHERE name=?', 'IMG_0001.HEIC')[0][0], original)
+
     def test_photos_belong_only_to_the_open_inventory(self):
         form = self.form(); rid = self.artifact(form, number='1', contents_photo=self.image('a.png'))
         photo = self.explore('record', record=rid)['record']['photo']

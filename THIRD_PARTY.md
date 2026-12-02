@@ -32,7 +32,8 @@ otros modelos ni se otorga una licencia propia sobre esas contribuciones.
   esa distribución. Los binarios de ese componente se ejecutan por separado.
 - **Python/Pillow/openpyxl/pillow-heif/et-xmlfile/pypdf:** avisos originales bajo
   resources/licenses; requirements identifica la referencia de desarrollo.
-  Los codecs HEIF incluidos por un wheel tienen condiciones propias.
+  Los codecs HEIF incluidos por un wheel tienen condiciones propias. Los motores de
+  Catálogo e Inventario incluyen ese wheel (libheif, libde265 y x265, este último GPL).
 - **PyInstaller:** herramienta de construcción, GPL con su excepción para los
   programas congelados; no es la licencia del código del Hub.
 - **FFmpeg:** programa externo. El runtime de referencia utilizó una compilación
