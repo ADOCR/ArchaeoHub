@@ -14,6 +14,7 @@
 #include <QPainter>
 #include "shared/LocalModels.h"
 #include "modules/inventory/InventoryController.h"
+#include "modules/inventory/InventoryExplorer.h"
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <memory>
@@ -46,6 +47,35 @@ private slots:
         const auto label=controller.workspace()["labels"].toList().first().toMap();controller.executeForm("labels.preview",{{"label",label["id"]}});
         QTRY_COMPARE_WITH_TIMEOUT(done.size(),4,15000);QVERIFY2(done.last().first().toBool(),qPrintable(controller.message()));QVERIFY(controller.formResult()["qrPreview"].toString().startsWith("data:image/png;base64,"));
         controller.executeForm("labels.resolve",{{"payload",label["payload"]}});QTRY_COMPARE_WITH_TIMEOUT(done.size(),5,15000);QVERIFY(done.last().first().toBool());QCOMPARE(controller.formResult()["selection"].toMap()["id"],label["id"]);QCOMPARE(tasks.activeCount(),0);
+    }
+    void inventoryExplorerReadsWithoutBlockingEntry(){
+        QTemporaryDir root;Store store(root.path());TaskManager tasks(store);inventory::InventoryController controller(tasks,root.path());QSignalSpy done(&controller,&inventory::InventoryController::completed);
+        const auto database=QDir(root.path()).filePath("Coleccion.ahinv");controller.create(QUrl::fromLocalFile(database),{{"project","Prueba"},{"site","QA"}});
+        QTRY_COMPARE_WITH_TIMEOUT(done.size(),1,15000);QVERIFY(done.last().first().toBool());
+        const auto picture=QDir(root.path()).filePath("foto.png");QImage image(640,480,QImage::Format_RGB32);image.fill(Qt::darkCyan);QVERIFY(image.save(picture));
+        const QVariantMap schema{{"title","Artefactos"},{"slug","artefactos"},{"createMaterial",true},{"fields",QVariantList{
+            QVariantMap{{"id","collection"},{"label","Colección"},{"type","select"},{"options",QVariantList{"artefactos"}},{"mapping","collection_type"},{"required",true}},
+            QVariantMap{{"id","operation"},{"label","Operación"},{"type","text"},{"mapping","operacion"},{"required",true}},
+            QVariantMap{{"id","box"},{"label","Caja"},{"type","text"},{"mapping","caja"}},
+            QVariantMap{{"id","number"},{"label","Número"},{"type","text"},{"mapping","numero_especimen"}},
+            QVariantMap{{"id","photo"},{"label","Foto"},{"type","file"}}}}};
+        controller.executeForm("forms.save",{{"schema",schema}});QTRY_COMPARE_WITH_TIMEOUT(done.size(),2,15000);QVERIFY2(done.last().first().toBool(),qPrintable(controller.message()));
+        controller.executeForm("forms.submit",{{"form",controller.workspace()["forms"].toList().first().toMap()["id"]},{"revision",1},{"values",QVariantMap{{"collection","artefactos"},{"operation","2"},{"box","14"},{"number","AR-1"},{"photo",picture}}}});
+        QTRY_COMPARE_WITH_TIMEOUT(done.size(),3,15000);QVERIFY2(done.last().first().toBool(),qPrintable(controller.message()));
+        QString payload;for(const auto &value:controller.workspace()["labels"].toList())if(value.toMap()["kind"]=="container")payload=value.toMap()["payload"].toString();
+        inventory::InventoryExplorer explorer(root.path());QSignalSpy answers(&explorer,&inventory::InventoryExplorer::answered);
+        QCOMPARE(explorer.query("browse"),0);explorer.setDatabase(database);QCOMPARE(explorer.query("delete"),0);
+        // Una lectura nueva sustituye a la anterior: sólo responde la última.
+        explorer.query("locate",{{"text","caja"}});const auto ticket=explorer.query("locate",{{"text",payload}});
+        QTRY_COMPARE_WITH_TIMEOUT(answers.size(),1,15000);QCOMPARE(answers.last()[0].toInt(),ticket);QVERIFY2(answers.last()[3].toString().isEmpty(),qPrintable(answers.last()[3].toString()));
+        const auto box=answers.last()[2].toMap()["explorer"].toMap();QCOMPARE(box["title"].toString(),QString("Caja 14"));QCOMPARE(box["photoCount"].toInt(),1);
+        const auto attachment=box["records"].toMap()["rows"].toList().first().toMap()["photo"].toString();
+        explorer.media("thumbnails",{{"attachments",QVariantList{attachment}}});QTRY_COMPARE_WITH_TIMEOUT(answers.size(),2,15000);
+        const auto thumb=QUrl(answers.last()[2].toMap()["thumbnails"].toMap()[attachment].toMap()["url"].toString()).toLocalFile();QCOMPARE(QImage(thumb).width(),320);
+        explorer.query("locate",{{"text","archaeohub:inventory:incompleto"}});QTRY_COMPARE_WITH_TIMEOUT(answers.size(),3,15000);QVERIFY(answers.last()[3].toString().contains("incompleto"));
+        explorer.query("browse");explorer.cancel();QCOMPARE(answers.size(),4);QVERIFY(!answers.last()[3].toString().isEmpty());QVERIFY(!explorer.busy());
+        explorer.query("browse");QTRY_COMPARE_WITH_TIMEOUT(answers.size(),5,15000);QVERIFY(answers.last()[3].toString().isEmpty());
+        explorer.setDatabase(QString());QVERIFY(!QFile::exists(thumb));QCOMPARE(tasks.activeCount(),0);
     }
     void coordinateCatalogGroupsAndPagingPreserveSelection(){
         QTemporaryDir root;Store store(root.path());TaskManager tasks(store);
