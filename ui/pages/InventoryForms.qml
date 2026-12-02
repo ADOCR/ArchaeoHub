@@ -111,21 +111,25 @@ ColumnLayout {
         if(appearance.contrastValid)refreshPreview();else inventory.executeForm("labels.resolve",{payload:label.payload})
     }
     readonly property bool selectionBox: selection.kind==="container"&&(selection.containers||[]).length>0&&selection.containers[selection.containers.length-1].kind==="box"
+    signal recordRequested(string record, var row)
+    // La lectura pendiente se atiende cuando el explorador ya está visible.
+    function showExplorer(code) { tabs.currentIndex=3;if(code)Qt.callLater(()=>explorerView.run("locate",{text:code},{push:true})) }
     function showTab(index) { tabs.currentIndex=index }
     function openEditor() { edit(selectedForm) }
 
-    Label { text: qsTr("Fichas reutilizables y etiquetas que mantienen su identidad al mover el inventario."); color: Theme.body; wrapMode: Text.Wrap; Layout.fillWidth: true }
+    Label { visible: tabs.currentIndex!==3; text: qsTr("Fichas reutilizables y etiquetas que mantienen su identidad al mover el inventario."); color: Theme.body; wrapMode: Text.Wrap; Layout.fillWidth: true }
     TabBar { id: tabs; Layout.fillWidth: true
         TabButton { text: qsTr("Formularios"); contentItem: Label { text: parent.text; color: Theme.ink; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter } background: Rectangle { color: parent.checked?Theme.accentSoft:Theme.surface2; radius: 8; border.color: Theme.line } }
         TabButton { text: qsTr("Respuestas"); onClicked: root.loadResponses(); contentItem: Label { text: parent.text; color: Theme.ink; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter } background: Rectangle { color: parent.checked?Theme.accentSoft:Theme.surface2; radius: 8; border.color: Theme.line } }
-        TabButton { text: qsTr("Envases y QR"); contentItem: Label { text: parent.text; color: Theme.ink; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter } background: Rectangle { color: parent.checked?Theme.accentSoft:Theme.surface2; radius: 8; border.color: Theme.line } }
+        TabButton { text: qsTr("Etiquetas y códigos QR"); contentItem: Label { text: parent.text; color: Theme.ink; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter } background: Rectangle { color: parent.checked?Theme.accentSoft:Theme.surface2; radius: 8; border.color: Theme.line } }
+        TabButton { text: qsTr("Localizar y explorar"); contentItem: Label { text: parent.text; color: Theme.ink; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter } background: Rectangle { color: parent.checked?Theme.accentSoft:Theme.surface2; radius: 8; border.color: Theme.line } }
     }
-    RowLayout { visible: tabs.currentIndex!==2; Layout.fillWidth: true
+    RowLayout { visible: tabs.currentIndex<2; Layout.fillWidth: true
         Label { text: qsTr("Formulario"); color: Theme.body }
         ComboBox { id: formPicker; Layout.fillWidth: true; model: root.forms; textRole: "title"; enabled: !inventory.busy; currentIndex: Math.max(0,root.forms.findIndex(f=>f.id===root.activeFormId)); Accessible.name: qsTr("Formulario del inventario"); onActivated: {root.editingResponse=null;root.activeFormId=root.forms[currentIndex].id;root.resetAnswers();root.responses={rows:[]};if(tabs.currentIndex===1)root.loadResponses()} }
         ActionButton { text: qsTr("Nuevo…"); enabled: !inventory.busy; onClicked: root.edit({}) }
     }
-    Label { text: inventory.message; textFormat: Text.PlainText; color: inventory.error?Theme.error:Theme.body; wrapMode: Text.Wrap; Layout.fillWidth: true; font.pixelSize: Theme.caption }
+    Label { visible: tabs.currentIndex!==3; text: inventory.message; textFormat: Text.PlainText; color: inventory.error?Theme.error:Theme.body; wrapMode: Text.Wrap; Layout.fillWidth: true; font.pixelSize: Theme.caption }
     Flow { visible: tabs.currentIndex===0&&(!!root.savedLabels.box||!!root.savedLabels.bag); Layout.fillWidth: true; spacing: 6
         Label { text: qsTr("Etiquetas de lo que acabas de guardar:"); color: Theme.body; height: Theme.controlHeight; verticalAlignment: Text.AlignVCenter }
         ActionButton { visible: !!root.savedLabels.box; text: qsTr("Etiqueta de la caja…"); enabled: !inventory.busy; onClicked: root.printLabels("box",[root.savedLabels.box]) }
@@ -135,7 +139,7 @@ ColumnLayout {
         ProgressBar { indeterminate: true; Layout.fillWidth: true }
         ActionButton { text: qsTr("Cancelar"); onClicked: inventory.cancel() }
     }
-    StackLayout { currentIndex: tabs.currentIndex; enabled: !inventory.busy; Layout.fillWidth: true; Layout.fillHeight: true
+    StackLayout { currentIndex: tabs.currentIndex; enabled: tabs.currentIndex===3||!inventory.busy; Layout.fillWidth: true; Layout.fillHeight: true
         ColumnLayout { spacing: 10
             RowLayout { visible: !!root.editingResponse; Layout.fillWidth: true
                 Label { text: root.editingResponse?qsTr("Estás corrigiendo lo ingresado el %1. Lo anterior se conserva en el historial.").arg(root.editingResponse.at.slice(0,10)):""; color: Theme.accent; wrapMode: Text.Wrap; Layout.fillWidth: true }
@@ -208,10 +212,6 @@ ColumnLayout {
                 ActionButton { text: qsTr("Todas las bolsas…"); enabled: !inventory.busy; onClicked: root.printLabels("bag") }
             }
             RowLayout { Layout.fillWidth: true
-                AppField { id: scanCode; Layout.fillWidth: true; placeholderText: qsTr("Pega el código o usa un lector USB"); Accessible.name: qsTr("Código QR de inventario"); onAccepted: inventory.executeForm("labels.resolve",{payload:text}) }
-                ActionButton { text: qsTr("Localizar"); enabled: !inventory.busy; onClicked: inventory.executeForm("labels.resolve",{payload:scanCode.text}) }
-            }
-            RowLayout { Layout.fillWidth: true
                 AppField { id: labelQuery; Layout.fillWidth: true; placeholderText: qsTr("Buscar caja, bolsa o material"); Accessible.name: qsTr("Buscar etiquetas"); onAccepted: inventory.executeForm("labels.open",{labelQuery:text}) }
                 ActionButton { text: qsTr("Buscar"); enabled: !inventory.busy; onClicked: inventory.executeForm("labels.open",{labelQuery:labelQuery.text}) }
             }
@@ -242,8 +242,7 @@ ColumnLayout {
                         ActionButton { text: qsTr("Exportar QR…"); enabled: !!root.selection.id&&appearance.contrastValid&&!inventory.busy; onClicked: root.exportTo("labels.export",{label:root.selection.id,foreground:appearance.foregroundColor.toString(),background:appearance.backgroundColor.toString(),rounded:rounded.checked},[qsTr("PNG (*.png)"),qsTr("SVG (*.svg)")],"png") }
                         ActionButton { text: qsTr("Hoja imprimible…"); enabled: !!root.selection.id&&appearance.contrastValid&&!inventory.busy; onClicked: root.exportTo("labels.print",{labels:[root.selection.id],foreground:appearance.foregroundColor.toString(),background:appearance.backgroundColor.toString(),rounded:rounded.checked},[qsTr("Hoja imprimible HTML (*.html)")],"html") }
                         ActionButton { text: qsTr("Imprimir esta página de etiquetas…"); enabled: (inventory.workspace.labels||[]).length>0&&appearance.contrastValid&&!inventory.busy; onClicked: root.exportTo("labels.print",{labels:inventory.workspace.labels.map(v=>v.id),foreground:appearance.foregroundColor.toString(),background:appearance.backgroundColor.toString(),rounded:rounded.checked},[qsTr("Hoja imprimible HTML (*.html)")],"html") }
-                        Repeater { model: root.selection.records||[]; delegate: Label { required property var modelData; text: qsTr("Op. %1 · Pozo %2 · Nivel %3 · %4 unidades").arg(modelData.operacion||"—").arg(modelData.pozo||"—").arg(modelData.nivel_std||"—").arg(modelData.cantidad_analisis===null?qsTr("pendiente"):modelData.cantidad_analisis||0); textFormat: Text.PlainText; color: Theme.body; wrapMode: Text.Wrap; Layout.fillWidth: true } }
-                        Label { visible: root.selection.moreRecords||false; text: qsTr("Se muestran los primeros 100 materiales del envase."); color: Theme.muted; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                        ActionButton { visible: !!root.selection.id; text: root.selection.kind==="container"?qsTr("Ver su contenido…"):qsTr("Ver su ficha y fotos…"); onClicked: root.showExplorer(root.selection.payload) }
                         Label { text: qsTr("El QR contiene un identificador, no las coordenadas ni los datos del material. Se consulta aquí con el inventario abierto. No es un enlace web público ni requiere internet."); color: Theme.muted; wrapMode: Text.Wrap; font.pixelSize: Theme.caption; Layout.fillWidth: true }
                     }
                 }
@@ -253,6 +252,11 @@ ColumnLayout {
                 Label { text: qsTr("%1 etiquetas · Página %2 de %3").arg(inventory.workspace.labelTotal||0).arg((inventory.workspace.labelPage||0)+1).arg(inventory.workspace.labelPages||1); color: Theme.muted; Layout.fillWidth: true; wrapMode: Text.Wrap }
                 ActionButton { text: qsTr("Siguiente"); enabled: !inventory.busy&&(inventory.workspace.labelPage||0)+1<(inventory.workspace.labelPages||1); onClicked: inventory.executeForm("labels.open",{labelQuery:labelQuery.text,labelPage:inventory.workspace.labelPage+1}) }
             }
+        }
+        InventoryExplorer { id: explorerView
+            onLabelRequested: label => {tabs.currentIndex=2;root.selectLabel(label)}
+            onRecordRequested: (record,row) => root.recordRequested(record,row)
+            onAttachmentRequested: attachment => root.exportTo("forms.exportAttachment",{attachment:attachment},[qsTr("Todos los archivos (*)")],"")
         }
     }
 

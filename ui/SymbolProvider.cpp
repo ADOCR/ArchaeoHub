@@ -27,6 +27,9 @@ QImage SymbolProvider::requestImage(const QString &id,QSize *size,const QSize &r
     else if(name=="chevron"){p.drawPolyline(QPolygonF{{7,9},{12,14},{17,9}});}
     else if(name=="disk"){p.drawRoundedRect(QRectF(3,5,18,14),3,3);line(3,14,21,14);p.drawEllipse(QPointF(17,16.5),.5,.5);}
     else if(name=="document"){p.drawPolyline(QPolygonF{{6,3},{15,3},{19,7},{19,21},{6,21},{6,3}});line(9,11,16,11);line(9,15,16,15);}
+    else if(name=="scan"){p.drawPolyline(QPolygonF{{3,8},{3,3},{8,3}});p.drawPolyline(QPolygonF{{16,3},{21,3},{21,8}});p.drawPolyline(QPolygonF{{21,16},{21,21},{16,21}});p.drawPolyline(QPolygonF{{8,21},{3,21},{3,16}});line(7,12,17,12);}
+    else if(name=="image"){p.drawRoundedRect(QRectF(3,4,18,16),2,2);p.drawEllipse(QPointF(16,9),1.6,1.6);p.drawPolyline(QPolygonF{{3,17},{9,11},{13,15},{16,13},{21,18}});}
+    else if(name=="box"){p.drawPolygon(QPolygonF{{12,2},{21,7},{21,17},{12,22},{3,17},{3,7}});p.drawPolyline(QPolygonF{{3,7},{12,12},{21,7}});line(12,12,12,22);}
     else if(name=="info"){p.drawEllipse(QRectF(3,3,18,18));line(12,10,12,17);p.drawEllipse(QPointF(12,7),.4,.4);}
     else if(name=="command"){p.drawRoundedRect(QRectF(3,3,6,6),2,2);p.drawRoundedRect(QRectF(15,3,6,6),2,2);p.drawRoundedRect(QRectF(3,15,6,6),2,2);p.drawRoundedRect(QRectF(15,15,6,6),2,2);p.drawRect(QRectF(8,8,8,8));}
     else if(name=="warning"){p.drawPolygon(QPolygonF{{12,3},{22,21},{2,21}});line(12,9,12,14);p.drawEllipse(QPointF(12,17),.4,.4);}
