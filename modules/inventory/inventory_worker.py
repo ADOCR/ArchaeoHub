@@ -58,17 +58,17 @@ MNCR_FORMS = {
     },
     'artefactos': {
         'sheet':'MNCR Anexo 4 - Artefactuales','fuente':'Anexo 4',
-        'columns':[('No. Caja','caja'),('Nombre (Monumento)',None),('Clave (Monumento)','site'),('Año',None),('N° Art.',None)]
+        'columns':[('No. Caja','caja'),('Nombre (Monumento)',None),('Clave (Monumento)','site'),('Año',None),('N° Art.','numero_especimen')]
             +_CONTEXTUAL
             +[('Cer.',None),('Lit.',None),('Co.',None),('Fa.',None),('Au',None),('Cu',None),('Gn',None),('Md.',None),('Vi.',None),('Otro',None)]
-            +[('Descripción general',None),('Clasificación',None),('Nombre Proyecto','project'),('Excavación',None),('Inventario',None)]
+            +[('Descripción general','descripcion_especimen'),('Clasificación','clasificacion_especimen'),('Nombre Proyecto','project'),('Excavación',None),('Inventario',None)]
             +[('Investigador',None),('Registrador',None)],
     },
     'humanos': {
         'sheet':'MNCR Anexo 5 - Rest.Óseos Hum.','fuente':'Anexo 5',
-        'columns':[('No. Caja','caja'),('Nombre (Monumento)',None),('Clave (Monumento)','site'),('Año',None),('N°. MH.',None)]
+        'columns':[('No. Caja','caja'),('Nombre (Monumento)',None),('Clave (Monumento)','site'),('Año',None),('N°. MH.','numero_especimen')]
             +_CONTEXTUAL
-            +[('N°. Ind.',None),('Sexo',None),('Edad',None),('Cráneo',None),('Dentales',None),
+            +[('N°. Ind.','numero_individuo'),('Sexo','sexo'),('Edad','edad_estimada'),('Cráneo',None),('Dentales',None),
               ('Extremidades superiores',None),('Extremidades inferiores',None),('Huesos torácicos',None),
               ('Vértebras',None),('Cinturón pélvico',None),('Observaciones (partes anatómicas)',None)]
             +[('Nombre Proyecto','project'),('Excavación',None),('Análisis',None),('Inventario',None)]
@@ -76,29 +76,29 @@ MNCR_FORMS = {
     },
     'fauna': {
         'sheet':'MNCR Anexo 6 - Fauna Vert.Inv.','fuente':'Anexo 6',
-        'columns':[('No. Caja','caja'),('Nombre (Monumento)',None),('Clave (Monumento)','site'),('Año',None),('N°. MF',None)]
+        'columns':[('No. Caja','caja'),('Nombre (Monumento)',None),('Clave (Monumento)','site'),('Año',None),('N°. MF','numero_especimen')]
             +_CONTEXTUAL
             +[('Cráneo',None),('Dentales',None),('Extremidades superiores',None),('Extremidades inferiores',None),
               ('Huesos torácicos',None),('Vértebras',None),('Cinturón pélvico',None),('Otros (partes anatómicas)',None)]
             +[('Pez',None),('Anfibio',None),('Reptil',None),('Ave',None),('Mamífero',None)]
-            +[('Concha',None),('Observaciones',None),('Científico',None),('Común',None)]
+            +[('Concha',None),('Observaciones',None),('Científico','nombre_cientifico'),('Común','nombre_comun')]
             +[('Nombre Proyecto','project'),('Excavación',None),('Inventario',None)]
             +[('Investigador',None),('Registrador',None),('Analista',None)],
     },
     'botanica': {
         'sheet':'MNCR Anexo 7 - Muestras Botán.','fuente':'Anexo 7',
-        'columns':[('No. Caja','caja'),('Nombre (Monumento)',None),('Clave (Monumento)','site'),('Año',None),('N° MFl.',None)]
+        'columns':[('No. Caja','caja'),('Nombre (Monumento)',None),('Clave (Monumento)','site'),('Año',None),('N° MFl.','numero_especimen')]
             +_CONTEXTUAL
-            +[('Descripción general',None),('Peso (gr.)',None),('Científico',None),('Común',None)]
+            +[('Descripción general','descripcion_especimen'),('Peso (gr.)','peso_g'),('Científico','nombre_cientifico'),('Común','nombre_comun')]
             +[('Nombre Proyecto','project'),('Excavación',None),('Inventario',None)]
             +[('Investigador',None),('Registrador',None),('Analista',None)],
     },
     'carbon': {
         'sheet':'MNCR Anexo 8 - Carbón Vegetal','fuente':'Anexo 8',
         'columns':[('No. Caja','caja'),('Nombre (Monumento)',None),('Clave (Monumento)','site'),('Año',None),
-                   ('N°. MC14 (Campo)',None),('N°. MC14 (Laboratorio)',None)]
+                   ('N°. MC14 (Campo)','numero_especimen'),('N°. MC14 (Laboratorio)','numero_especimen_lab')]
             +_CONTEXTUAL
-            +[('Descripción general',None),('Peso (gr.)',None),('Radiometría (Sí)',None),('Radiometría (No)',None),('Resultados',None)]
+            +[('Descripción general','descripcion_especimen'),('Peso (gr.)','peso_g'),('Radiometría (Sí)','radiometria_si'),('Radiometría (No)','radiometria_no'),('Resultados','resultados_radiometria')]
             +[('Nombre Proyecto','project'),('Excavación',None),('Inventario',None)]
             +[('Investigador',None),('Registrador',None)],
     },
@@ -114,6 +114,8 @@ def mncr_value(field,row,metadata):
         if desde is None and hasta is None:return None
         if desde is not None and hasta is not None and desde!=hasta:return f'{desde}-{hasta}'
         return desde if desde is not None else hasta
+    if field=='radiometria_si':return 'X' if row.get('radiometria')=='Sí' else None
+    if field=='radiometria_no':return 'X' if row.get('radiometria')=='No' else None
     return row.get(field)
 def mncr_row(collection,row,metadata):
     return [mncr_value(field,row,metadata) for _,field in MNCR_FORMS[collection]['columns']]

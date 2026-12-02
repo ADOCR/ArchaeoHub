@@ -113,5 +113,9 @@ mínimo 4,5:1; una combinación inválida deja disponible la selección del enva
 pero bloquea la exportación hasta corregirla. Restablecer recupera colores legibles.
 Los mismos colores se aplican al PNG, SVG y las hojas imprimibles.
 
-La plantilla de ingreso de material fragmentario incluida en `templates/` tiene
-su guía en [MATERIAL_INTAKE_TEMPLATE.md](MATERIAL_INTAKE_TEMPLATE.md).
+La plantilla de ingreso de material fragmentario incluida en
+`resources/form-templates/` tiene su guía en
+[MATERIAL_INTAKE_TEMPLATE.md](MATERIAL_INTAKE_TEMPLATE.md). Las cinco plantillas
+de ingreso especializado (artefactos, restos óseos humanos, fauna, botánica y
+carbón vegetal) tienen su guía en
+[SPECIALIZED_INTAKE_TEMPLATES.md](SPECIALIZED_INTAKE_TEMPLATES.md).
