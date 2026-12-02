@@ -2,6 +2,8 @@ from pathlib import Path
 import unittest,tempfile,sys,json,sqlite3
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'modules/inventory'))
 import inventory_worker as w
+import inventory_forms as frm
+TEMPLATES=Path(__file__).resolve().parents[1]/'resources/form-templates'
 class InventoryTests(unittest.TestCase):
  def test_untrusted_headers_remain_literal_in_exports(self):
   import csv
@@ -139,5 +141,42 @@ class InventoryTests(unittest.TestCase):
   book=load_workbook(out,data_only=False)
   ws=book['MNCR Anexo 5 - Rest.Óseos Hum.']
   self.assertFalse(any(c.data_type=='f' for row in ws for c in row))
+  book.close()
+ def test_specialized_intake_templates_validate_against_the_forms_engine(self):
+  for name in ('artefactos','humanos','fauna','botanica','carbon'):
+   schema=json.loads((TEMPLATES/f'{name}-intake.json').read_text(encoding='utf-8'))
+   validated=frm.validate_schema(schema)
+   self.assertTrue(validated['createMaterial'])
+   fixed=next(f for f in validated['fields'] if f.get('mapping')=='collection_type')
+   self.assertEqual(fixed['options'],[name])
+ def test_collection_type_mapping_requires_a_fixed_required_unconditional_select(self):
+  base={'schemaVersion':1,'title':'T','slug':'t','createMaterial':True,'fields':[
+   {'id':'op','type':'text','label':'Operación','required':True,'mapping':'operacion'}]}
+  def schema_with(field):return {**base,'fields':base['fields']+[field]}
+  with self.assertRaises(ValueError):frm.validate_schema(schema_with({'id':'c','type':'text','label':'Colección','required':True,'mapping':'collection_type'}))
+  with self.assertRaises(ValueError):frm.validate_schema(schema_with({'id':'c','type':'select','label':'Colección','required':True,'options':['pendiente'],'mapping':'collection_type'}))
+  with self.assertRaises(ValueError):frm.validate_schema(schema_with({'id':'c','type':'select','label':'Colección','required':False,'options':['fauna'],'mapping':'collection_type'}))
+  ok=frm.validate_schema(schema_with({'id':'c','type':'select','label':'Colección','required':True,'options':['fauna'],'mapping':'collection_type'}))
+  self.assertEqual(next(f for f in ok['fields'] if f['id']=='c')['mapping'],'collection_type')
+ def test_specialized_intake_submission_routes_to_its_own_mncr_sheet(self):
+  con=sqlite3.connect(self.db);con.execute('PRAGMA foreign_keys=ON');frm.initialize(con);con.commit()
+  schema=json.loads((TEMPLATES/'carbon-intake.json').read_text(encoding='utf-8'))
+  saved=frm.save_template(con,{'schema':schema});con.commit()
+  values={'collection_fixed':'carbon','received_by':'A','operation':'9','unit_kind':'No determinada',
+   'provenance_status':'Contrastada con el registro de campo','box':'C-05','field_number':'10','lab_number':'LAB-10',
+   'sample_description':'Carbón de fogón','weight_g':1.1,'radiometry_status':'Sí','radiometry_results':'1200±40 AP',
+   'condition_status':'Sin evaluación especializada','entry_checked':True}
+  submission=frm.submit(con,{'form':saved['id'],'revision':saved['revision'],'values':values},{});con.commit();con.close()
+  out=self.root/'carbon.xlsx';self.request('export',output=str(out))
+  from openpyxl import load_workbook
+  book=load_workbook(out)
+  ws=book['MNCR Anexo 8 - Carbón Vegetal'];self.assertEqual(ws.max_row,2)
+  data=dict(zip([c.value for c in ws[1]],[c.value for c in ws[2]]))
+  self.assertEqual(data['N°. MC14 (Campo)'],'10');self.assertEqual(data['N°. MC14 (Laboratorio)'],'LAB-10')
+  self.assertEqual(data['Radiometría (Sí)'],'X');self.assertIsNone(data['Radiometría (No)'])
+  self.assertEqual(data['Peso (gr.)'],1.1);self.assertEqual(data['Resultados'],'1200±40 AP')
+  # Un registro de carbón no aparece en la hoja de fragmentarias.
+  self.assertEqual(book['MNCR Anexo 3 - Fragmentarias'].max_row,1)
+  self.assertEqual(submission['record'],self.request('open')['rows'][0]['registro'])
   book.close()
 if __name__=='__main__':unittest.main()

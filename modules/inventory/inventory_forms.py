@@ -16,7 +16,14 @@ FIELD_TYPES = ('text', 'textarea', 'email', 'number', 'select', 'radio', 'checkb
 MAPPINGS = ('operacion', 'pozo', 'contexto', 'trinchera', 'unidad', 'nivel_std',
             'prof_desde_cm', 'prof_hasta_cm', 'caja', 'bolsa_grande', 'bolsita',
             'fecha', 'cantidad_original', 'comentarios_laboratorio', 'q_arc',
-            'q_arc_coc', 'q_cer', 'q_ind', 'q_lit', 'q_const', 'q_muestra', 'q_vidrio')
+            'q_arc_coc', 'q_cer', 'q_ind', 'q_lit', 'q_const', 'q_muestra', 'q_vidrio',
+            # Colección y campos especializados de los seis formularios MNCR (ver
+            # MNCR_FORMS en inventory_worker.py): sólo los que el Hub puede capturar
+            # sin ambigüedad; las marcas de material/anatomía siguen fuera de aquí.
+            'collection_type', 'numero_especimen', 'numero_especimen_lab',
+            'numero_individuo', 'sexo', 'edad_estimada', 'descripcion_especimen',
+            'clasificacion_especimen', 'nombre_cientifico', 'nombre_comun',
+            'peso_g', 'radiometria', 'resultados_radiometria')
 MAX_FILE = 10 * 1024 * 1024
 
 
@@ -88,6 +95,11 @@ def validate_schema(schema):
         if mapping:
             if mapping not in MAPPINGS or mapping in mappings or kind in ('file', 'checkbox'):
                 raise ValueError('Vinculación de inventario inválida o repetida.')
+            if mapping == 'collection_type':
+                from inventory_worker import COLLECTIONS
+                allowed = [c for c in COLLECTIONS if c != 'pendiente']
+                if kind != 'select' or not item['required'] or source.get('visibleWhen') or set(item['options']) - set(allowed):
+                    raise ValueError('El campo de colección MNCR debe ser una lista fija, obligatoria y sin condición, con colecciones admitidas.')
             item['mapping'] = mapping; mappings.add(mapping)
         condition = source.get('visibleWhen')
         if condition:

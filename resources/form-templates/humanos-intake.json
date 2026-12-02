@@ -1,0 +1,218 @@
+{
+  "schemaVersion": 1,
+  "title": "Ingreso de restos óseos humanos · Anexo 5 MNCR",
+  "slug": "ingreso-restos-humanos-v1",
+  "fields": [
+    {
+      "id": "collection_fixed",
+      "type": "select",
+      "label": "Colección MNCR (fija para esta plantilla)",
+      "required": true,
+      "options": ["humanos"],
+      "mapping": "collection_type"
+    },
+    {
+      "id": "received_by",
+      "type": "text",
+      "label": "Ingreso · Persona que recibe / registra",
+      "required": true
+    },
+    {
+      "id": "field_reference",
+      "type": "text",
+      "label": "Ingreso · Referencia de ficha, etiqueta o registro de campo",
+      "required": false
+    },
+    {
+      "id": "collection_date",
+      "type": "text",
+      "label": "Ingreso · Fecha de recolección (AAAA-MM-DD; si se conoce)",
+      "required": false,
+      "mapping": "fecha"
+    },
+    {
+      "id": "operation",
+      "type": "text",
+      "label": "Procedencia · Operación / actividad documentada",
+      "required": true,
+      "mapping": "operacion"
+    },
+    {
+      "id": "unit_kind",
+      "type": "select",
+      "label": "Procedencia · Tipo de unidad",
+      "required": true,
+      "options": ["Pozo", "Trinchera", "Unidad", "Recolección superficial", "Otra unidad", "No determinada"]
+    },
+    {
+      "id": "pit",
+      "type": "text",
+      "label": "Procedencia · Identificador del pozo",
+      "required": true,
+      "mapping": "pozo",
+      "visibleWhen": { "field": "unit_kind", "equals": "Pozo" }
+    },
+    {
+      "id": "trench",
+      "type": "text",
+      "label": "Procedencia · Identificador de la trinchera",
+      "required": true,
+      "mapping": "trinchera",
+      "visibleWhen": { "field": "unit_kind", "equals": "Trinchera" }
+    },
+    {
+      "id": "unit",
+      "type": "text",
+      "label": "Procedencia · Identificador de la unidad",
+      "required": true,
+      "mapping": "unidad",
+      "visibleWhen": { "field": "unit_kind", "equals": "Unidad" }
+    },
+    {
+      "id": "other_unit",
+      "type": "text",
+      "label": "Procedencia · Descripción de la otra unidad",
+      "required": true,
+      "visibleWhen": { "field": "unit_kind", "equals": "Otra unidad" }
+    },
+    {
+      "id": "context",
+      "type": "text",
+      "label": "Procedencia · Contexto / rasgo / estrato",
+      "required": false,
+      "mapping": "contexto"
+    },
+    {
+      "id": "level",
+      "type": "text",
+      "label": "Procedencia · Nivel o intervalo según registro de campo",
+      "required": false,
+      "mapping": "nivel_std"
+    },
+    {
+      "id": "depth_from",
+      "type": "number",
+      "label": "Procedencia · Profundidad desde (cm)",
+      "required": false,
+      "mapping": "prof_desde_cm"
+    },
+    {
+      "id": "depth_to",
+      "type": "number",
+      "label": "Procedencia · Profundidad hasta (cm)",
+      "required": false,
+      "mapping": "prof_hasta_cm"
+    },
+    {
+      "id": "provenance_status",
+      "type": "select",
+      "label": "Procedencia · Verificación documental",
+      "required": true,
+      "options": ["Contrastada con el registro de campo", "Con información pendiente"]
+    },
+    {
+      "id": "provenance_pending",
+      "type": "textarea",
+      "label": "Procedencia · Información faltante y referencia para verificarla",
+      "required": true,
+      "visibleWhen": { "field": "provenance_status", "equals": "Con información pendiente" }
+    },
+    {
+      "id": "box",
+      "type": "text",
+      "label": "Envases · Código de la caja",
+      "required": true,
+      "mapping": "caja"
+    },
+    {
+      "id": "large_bag",
+      "type": "text",
+      "label": "Envases · Código de la bolsa grande (si existe)",
+      "required": false,
+      "mapping": "bolsa_grande"
+    },
+    {
+      "id": "small_bag",
+      "type": "text",
+      "label": "Envases · Código de la bolsita (si existe)",
+      "required": false,
+      "mapping": "bolsita"
+    },
+    {
+      "id": "form_number",
+      "type": "text",
+      "label": "Anexo 5 · N°. MH. (número de registro del formulario oficial)",
+      "required": false,
+      "mapping": "numero_especimen"
+    },
+    {
+      "id": "individual_number",
+      "type": "text",
+      "label": "Anexo 5 · N°. Ind. (número de individuo, si ya se determinó)",
+      "required": false,
+      "mapping": "numero_individuo"
+    },
+    {
+      "id": "sex",
+      "type": "select",
+      "label": "Anexo 5 · Sexo (si ya se determinó)",
+      "required": false,
+      "options": ["Femenino", "Masculino", "Indeterminado"],
+      "mapping": "sexo"
+    },
+    {
+      "id": "estimated_age",
+      "type": "text",
+      "label": "Anexo 5 · Edad estimada (rango o categoría, si ya se determinó)",
+      "required": false,
+      "mapping": "edad_estimada"
+    },
+    {
+      "id": "anatomy_notes",
+      "type": "textarea",
+      "label": "Anexo 5 · Partes anatómicas presentes y su estado (completa las casillas óseas del formulario oficial a mano; el Hub no las adivina)",
+      "required": true
+    },
+    {
+      "id": "condition_status",
+      "type": "select",
+      "label": "Conservación · Observación al ingreso",
+      "required": true,
+      "options": ["Sin evaluación especializada", "Sin alteraciones visibles registradas", "Requiere revisión de conservación"]
+    },
+    {
+      "id": "condition_notes",
+      "type": "textarea",
+      "label": "Conservación · Alteraciones observadas y seguimiento requerido",
+      "required": true,
+      "visibleWhen": { "field": "condition_status", "equals": "Requiere revisión de conservación" }
+    },
+    {
+      "id": "laboratory_comments",
+      "type": "textarea",
+      "label": "Laboratorio · Comentarios generales del ingreso",
+      "required": false,
+      "mapping": "comentarios_laboratorio"
+    },
+    {
+      "id": "field_document",
+      "type": "file",
+      "label": "Adjunto · Ficha de campo o documento de procedencia",
+      "required": false
+    },
+    {
+      "id": "contents_photo",
+      "type": "file",
+      "label": "Adjunto · Fotografía del conjunto óseo",
+      "required": false
+    },
+    {
+      "id": "entry_checked",
+      "type": "checkbox",
+      "label": "Cierre · Revisé los datos ingresados y dejé documentadas las incidencias y los pendientes",
+      "required": true
+    }
+  ],
+  "createMaterial": true,
+  "thankYou": "Ingreso guardado y vinculado al inventario como colección Restos óseos humanos. No se mezcla con material fragmentario. Las casillas anatómicas del Anexo 5 siguen pendientes de completar a mano por personal especializado."
+}
