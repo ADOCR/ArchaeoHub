@@ -233,6 +233,25 @@ class LabContracts(unittest.TestCase):
         self.lab('split', records=[a], destination={'caja': '2'}, weight=2.5, reason='C14')
         self.assertEqual(self.data(a)['peso_g'], 7.5)
 
+    def test_counted_split_reverts_counts(self):
+        a = self.add(caja='1', q_cer='40', q_lit='5', cantidad_original='45'); before = self.data(a)
+        event = self.lab('split', records=[a], destination={'caja': '2'}, counts={'q_cer': 10}, reason='x')['event']; self.assertEqual(self.data(a)['q_cer'], 30)
+        child = self.sql('SELECT record_id FROM lab_records WHERE parent=?', a)[0][0]
+        self.lab('revert', event=event, reason='x'); self.assertEqual(self.data(a), before); self.assertEqual((self.status(child), self.data(child)['q_cer']), ('reintegrated', None))
+        self.assertEqual(self.lab('open')['balance']['collections'][0]['counted'], 45)
+
+    def test_partial_exit_does_not_deliver_an_old_weight(self):
+        from openpyxl import load_workbook
+        a = self.add(caja='1', collection_type='carbon', peso_g='10')
+        def weight(name):
+            output = self.root / name; worker.dispatch({'op': 'export', 'database': str(self.db), 'output': str(output)})
+            book = load_workbook(output); sheet = book['MNCR Anexo 8 - Carbón Vegetal']
+            value = sheet.cell(2, [c.value for c in sheet[1]].index('Peso (gr.)') + 1).value; listed = 'Laboratorio - Peso por revisar' in book.sheetnames
+            self.assertTrue(all(len(n) <= 31 for n in book.sheetnames)); book.close(); return value, listed
+        self.assertEqual(float(weight('a.xlsx')[0]), 10)
+        self.lab('situation', records=[a], situation='analysis', part=True, weight=2); self.assertEqual(weight('b.xlsx'), (None, True)); self.assertEqual(float(self.data(a)['peso_g']), 10)
+        self.lab('recount', records=[a], weight=8); self.assertEqual(weight('c.xlsx'), (8, False))
+
     def test_situations_and_delivery_snapshot(self):
         a = self.add(caja='1', q_cer='3'); b = self.add(caja='1', collection_type='carbon')
         self.lab('situation', records=[b], situation='analysis', note='C14'); self.assertEqual(self.status(b), 'analysis')

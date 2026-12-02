@@ -34,6 +34,10 @@ reintegrado); **Laboratorio - Fuera** lo enumera. «Dentro Art. #» sigue en bla
 
 Un descarte realizado no se deshace. Los demás pasos se deshacen si nada posterior depende
 de ellos. Al deshacer una separación, el registro creado queda vacío como «reintegrado».
+Tras una salida parcial, la casilla de peso MNCR queda vacía y **Laboratorio - Peso por
+revisar** enumera el registro hasta que se anote el nuevo peso.
+Faltantes, análisis y préstamos siguen en las hojas MNCR.
+
 El peso de la ficha original no cambia al separar; si el registro tiene `peso_g`, se divide
 con lo que escriba la persona.
 

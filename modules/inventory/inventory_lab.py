@@ -816,6 +816,14 @@ def withdrawn_ids(con):
     return {r: STATUS[s] for r, s in con.execute('SELECT record_id,status FROM lab_records WHERE status IN (%s)' % ','.join('?' * len(WITHDRAWN)), WITHDRAWN)}
 
 
+def stale_weights(con):
+    """Registros cuyo peso guardado es anterior a una salida parcial; el Hub no lo recalcula."""
+    if not exists(con):
+        return set()
+    query = REMOVED.replace("l.quantity IS NOT NULL AND ", '').replace("'delivered')", "'delivered','analysis','loan')")
+    return {r[0] for r in con.execute(query + ' GROUP BY l.record_id,l.category')}
+
+
 def export_sheets(con):
     """Hojas de laboratorio para el Excel; nada de esto altera los formularios MNCR."""
     if not exists(con):

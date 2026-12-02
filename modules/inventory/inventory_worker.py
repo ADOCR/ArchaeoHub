@@ -373,8 +373,9 @@ def export(request):
         rows=[json.loads(x[0]) for x in con.execute('SELECT data FROM records ORDER BY rowid')]
         metadata={k:json.loads(v) for k,v in con.execute('SELECT key,value FROM metadata')}
         sources=list(con.execute('SELECT path,sha256,imported_at FROM sources'))
-        from inventory_lab import export_sheets,withdrawn_ids
+        from inventory_lab import export_sheets,withdrawn_ids,stale_weights
         laboratory=export_sheets(con);withdrawn=withdrawn_ids(con)
+        stale=stale_weights(con)-set(withdrawn)
     if not rows:raise ValueError('No hay registros para exportar.')
     headers=list(dict.fromkeys(k for row in rows for k in row));stats=statistics(rows)
     # Reserva exclusiva de salida y archivo temporal propio: la cancelación o el error sólo elimina nuestra reserva.
@@ -409,11 +410,14 @@ def export(request):
                 # Lo que ya salió del inventario activo no se prepara para entregar.
                 matching=[r for r in rows if r.get('collection_type')==collection and r.get('registro') not in withdrawn]
                 head=[c for c,_ in form['columns']]
-                sheet(form['sheet'],head,[mncr_row(collection,r,metadata) for r in matching])
+                sheet(form['sheet'],head,[mncr_row(collection,{**r,'peso_g':None} if r.get('registro') in stale else r,metadata) for r in matching])
             correspondencia=[[r.get('registro'),r.get('collection_type')] for r in rows if r.get('collection_type') in MNCR_FORMS and r.get('registro') not in withdrawn]
             sheet('MNCR - Correspondencia',['Registro (Hub)','Colección'],correspondencia)
             for name,head,values in laboratory:sheet(name,head,values)
             if withdrawn:sheet('Laboratorio - Fuera',['Registro','Situación'],list(withdrawn.items()))
+            # Un peso anterior a una salida parcial no se entrega como vigente.
+            stale={r['registro'] for r in rows if r.get('registro') in stale and text(r.get('peso_g'))}
+            if stale:sheet('Laboratorio - Peso por revisar',['Registro','Aviso'],[[r,'Salió una parte: anota el nuevo peso en «Laboratorio». La casilla MNCR queda vacía.'] for r in sorted(stale)])
             sheet('MNCR - Notas',['Aviso'],[
                 ['Columnas transcritas de Manual de normas y procedimientos para el tratamiento y el manejo de las colecciones arqueológicas con contexto, MNCR 2016, Anexos 3-8, en el mismo orden. El manual (p.55) prohíbe quitar o agregar columnas: no las alteres antes de entregar.'],
                 ['Sólo se completan automáticamente los campos que el Hub registra sin ambigüedad (operación, pozo/trinchera, nivel, profundidad, caja, proyecto, código de sitio, observaciones de laboratorio). Todo lo demás queda en blanco a propósito: vacío no es cero, y el Hub no inventa cantidades ni reclasifica materiales (ver docs/INVENTORY.md).'],

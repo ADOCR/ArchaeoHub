@@ -65,8 +65,8 @@ cerrar (máximo 300 MB), hasta 80 megapíxeles. Una foto dañada no impide ver l
   THIRD_PARTY.md y `engine/licenses/pillow-heif`. El adjunto original no se convierte.
 - Los adjuntos se cargan con las fichas existentes; aquí no se añaden.
 - El módulo de fotografías del Espacio arqueológico es otra base y no se enlaza aquí.
-- Futuro: auditoría de estantes por lectura, historial de movimientos, préstamos y
-  conservación. Requieren persistencia propia y no se incluyen.
+- Movimientos, descartes y préstamos: [INVENTORY_LAB.md](INVENTORY_LAB.md).
+- Futuro: auditoría de estantes por lectura y conservación. No se incluyen.
 
 ## Pruebas
 
