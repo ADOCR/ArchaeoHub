@@ -155,7 +155,7 @@ class ExplorerContracts(unittest.TestCase):
         self.assertEqual(self.locate('nivel_std')['records']['total'], 0)
         found = self.locate('caja 14'); self.assertEqual([c['title'] for c in found['containers']['rows']], ['Caja 14'])
         self.assertEqual(self.explore('search', pozo='8')['records']['total'], 1)
-        self.assertEqual(self.explore('search', pozo='8', query='77')['records']['total'], 0)
+        self.assertEqual(self.explore('search', pozo='8', query='ar-77')['records']['total'], 0)
         for bad in ({'collection': 'x'}, {'photos': 'x'}, {'page': -1}, {'query': 'x' * 201}):
             with self.assertRaises(ValueError): self.explore('search', **bad)
 
