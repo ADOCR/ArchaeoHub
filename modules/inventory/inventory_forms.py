@@ -161,19 +161,14 @@ def read_attachment(path, request):
     return {'name': p.name[:200], 'sha256': hashlib.sha256(data).hexdigest(), 'content': data}
 
 
-def submit(con, values, request):
-    from inventory_worker import prepare_manual, put_record, cancelled
-    form = template(con, values.get('form', ''), True)
-    if con.execute('SELECT COUNT(*) FROM form_responses').fetchone()[0] >= 100000:
-        raise ValueError('El inventario alcanzó 100.000 respuestas. Inicia otro archivo para continuar.')
-    if values.get('revision') != form['revision']:
-        raise ValueError('La plantilla cambió. Vuelve a abrirla antes de enviar.')
-    supplied = values.get('values')
+def collect(con, form, supplied, request, previous=None):
+    """Valida los valores contra los campos; `previous` permite conservar adjuntos ya guardados al corregir."""
+    previous = previous or {}
     if not isinstance(supplied, dict) or len(encode(supplied)) > 64 * 1024:
         raise ValueError('Respuesta inválida o demasiado grande.')
     if set(supplied) - {f['id'] for f in form['fields']}:
         raise ValueError('La respuesta incluye campos ajenos a la plantilla.')
-    cleaned = {}; raw = {}; files = []; total = 0
+    cleaned = {}; raw = {}; files = []; total = 0; count = 0
     for field in form['fields']:
         key = field['id']; condition = field.get('visibleWhen')
         if condition and cleaned.get(condition['field']) != condition['equals']:
@@ -199,12 +194,23 @@ def submit(con, values, request):
                 raise ValueError('Número fuera de rango: ' + field['label'])
             cleaned[key] = int(n) if n.is_integer() else n
         elif kind == 'file':
-            item = read_attachment(limited(value, field['label'], 32768, True), request)
-            total += len(item['content'])
-            if len(files) >= 8 or total > 20 * 1024 * 1024:
+            if isinstance(value, dict):
+                kept = previous.get(key)
+                row = con.execute('SELECT length(content) FROM form_attachments WHERE id=?', (value.get('id'),)).fetchone()
+                if not isinstance(kept, dict) or value.get('id') != kept['id'] or not row:
+                    raise ValueError('El adjunto no pertenece a esta respuesta: ' + field['label'])
+                item = None; total += row[0]
+            else:
+                item = read_attachment(limited(value, field['label'], 32768, True), request)
+                total += len(item['content'])
+            count += 1
+            if count > 8 or total > 20 * 1024 * 1024:
                 raise ValueError('Máximo 8 adjuntos y 20 MiB por respuesta.')
-            item['id'] = str(uuid.uuid4()); item['field'] = key; files.append(item)
-            cleaned[key] = {k: item[k] for k in ('id', 'name', 'sha256')}
+            if item is None:
+                cleaned[key] = kept
+            else:
+                item['id'] = str(uuid.uuid4()); item['field'] = key; files.append(item)
+                cleaned[key] = {k: item[k] for k in ('id', 'name', 'sha256')}
         else:
             cleaned[key] = limited(value, field['label'], 16000)
             if kind in ('select', 'radio') and cleaned[key] not in field['options']:
@@ -213,6 +219,94 @@ def submit(con, values, request):
                 raise ValueError('Correo inválido: ' + field['label'])
         if field.get('mapping'):
             raw[field['mapping']] = cleaned[key]
+    return cleaned, raw, files
+
+
+def record_location(con, rid):
+    """Ubicación vigente del material: la del envase más cercano que la tenga."""
+    row = con.execute('SELECT container_id FROM records WHERE id=?', (rid,)).fetchone() if rid else None
+    current = row[0] if row else None
+    while current is not None:
+        location = con.execute('SELECT location FROM container_locations WHERE container_id=?', (current,)).fetchone()
+        if location and location[0]:
+            return location[0]
+        current = con.execute('SELECT parent_id FROM containers WHERE id=?', (current,)).fetchone()[0]
+    return ''
+
+
+def set_record_location(con, rid, location):
+    """Anota dónde queda el envase exterior (la caja). Vacío no borra una ubicación existente."""
+    location = limited('' if location is None else location, 'Ubicación', 500)
+    if not location or location == record_location(con, rid):
+        return
+    row = con.execute('SELECT container_id FROM records WHERE id=?', (rid,)).fetchone() if rid else None
+    current = row[0] if row else None
+    if current is None:
+        raise ValueError('Indica la caja o bolsa para poder anotar su ubicación.')
+    while True:
+        parent = con.execute('SELECT parent_id FROM containers WHERE id=?', (current,)).fetchone()[0]
+        own = con.execute('SELECT location FROM container_locations WHERE container_id=?', (current,)).fetchone()
+        if parent is None or (own and own[0]):
+            break
+        current = parent
+    con.execute('INSERT INTO container_locations VALUES(?,?,?) ON CONFLICT(container_id) DO UPDATE SET location=excluded.location,updated_at=excluded.updated_at', (current, location, now()))
+    event(con, 'container.location', str(current), {'location': location})
+
+
+def edits(con, identifier):
+    return con.execute("SELECT COUNT(*) FROM form_events WHERE action='response.amend' AND target=?", (identifier,)).fetchone()[0]
+
+
+def amend(con, values, request):
+    """Corrige una respuesta con los campos de su propia versión; los valores anteriores quedan en el historial."""
+    from inventory_worker import update_manual, cancelled
+    identifier = limited(values.get('response'), 'Respuesta', required=True)
+    row = con.execute('SELECT schema_json,values_json,record_id FROM form_responses WHERE id=?', (identifier,)).fetchone()
+    if not row:
+        raise ValueError('No se encuentra la respuesta que quieres corregir.')
+    if values.get('edits') != edits(con, identifier):
+        raise ValueError('La respuesta cambió. Vuelve a abrirla antes de corregir; no se sobrescribió.')
+    form = json.loads(row[0]); before = json.loads(row[1]); rid = row[2]
+    cleaned, raw, files = collect(con, form, values.get('values'), request, before)
+    if rid:
+        update_manual(con, rid, raw)
+    con.execute('UPDATE form_responses SET values_json=? WHERE id=?', (encode(cleaned), identifier))
+    for item in files:
+        cancelled(request)
+        con.execute('INSERT INTO form_attachments VALUES(?,?,?,?,?,?)', (item['id'], identifier, item['field'], item['name'], item['sha256'], item['content']))
+    event(con, 'response.amend', identifier, {'before': before, 'record': rid})
+    set_record_location(con, rid, values.get('location'))
+    return {'id': identifier, 'record': rid, 'amended': True, 'message': 'Corrección guardada. Los valores anteriores quedan en el historial del inventario.'}
+
+
+def record_info(con, rid):
+    """Todo lo necesario para corregir un registro desde la lista de materiales."""
+    row = con.execute('SELECT raw_data,source_id FROM records WHERE id=?', (rid,)).fetchone()
+    if not row:
+        raise ValueError('No se encuentra el registro.')
+    info = {'id': rid, 'location': record_location(con, rid), 'imported': row[1] is not None, 'raw': json.loads(row[0])}
+    response = con.execute('SELECT id,form_id FROM form_responses WHERE record_id=?', (rid,)).fetchone()
+    if response:
+        info['form'] = response[1]; info['response'] = describe_response(con, response[0])
+    return info
+
+
+def describe_response(con, identifier):
+    rid, rev, data, record, at, schema = con.execute('SELECT id,revision,values_json,record_id,created_at,schema_json FROM form_responses WHERE id=?', (identifier,)).fetchone()
+    values = json.loads(data); current = {v['id'] for v in values.values() if isinstance(v, dict)}
+    return {'id': rid, 'revision': rev, 'values': values, 'record': record, 'at': at, 'fields': json.loads(schema)['fields'],
+            'edits': edits(con, rid), 'location': record_location(con, record),
+            'attachments': [{'id': a, 'field': f, 'name': n, 'sha256': h} for a, f, n, h in con.execute('SELECT id,field_id,name,sha256 FROM form_attachments WHERE response_id=?', (rid,)) if a in current]}
+
+
+def submit(con, values, request):
+    from inventory_worker import prepare_manual, put_record, cancelled
+    form = template(con, values.get('form', ''), True)
+    if con.execute('SELECT COUNT(*) FROM form_responses').fetchone()[0] >= 100000:
+        raise ValueError('El inventario alcanzó 100.000 respuestas. Inicia otro archivo para continuar.')
+    if values.get('revision') != form['revision']:
+        raise ValueError('La plantilla cambió. Vuelve a abrirla antes de enviar.')
+    cleaned, raw, files = collect(con, form, values.get('values'), request)
     rid = None
     if form['createMaterial']:
         row = prepare_manual(raw); rid = row['registro']; put_record(con, row, raw)
@@ -222,6 +316,7 @@ def submit(con, values, request):
         cancelled(request)
         con.execute('INSERT INTO form_attachments VALUES(?,?,?,?,?,?)', (item['id'], identifier, item['field'], item['name'], item['sha256'], item['content']))
     event(con, 'response.create', identifier, {'form': form['id'], 'record': rid})
+    set_record_location(con, rid, values.get('location'))
     return {'id': identifier, 'record': rid, 'message': form['thankYou']}
 
 
@@ -341,8 +436,7 @@ def responses(con, values):
         if query and query not in data.casefold() and query not in (record or '').casefold():
             continue
         if page * 25 <= count < (page+1) * 25:
-            found.append({'id': rid, 'revision': rev, 'values': json.loads(data), 'record': record, 'at': at, 'fields': json.loads(schema)['fields'],
-                          'attachments': [{'id': a, 'field': f, 'name': n, 'sha256': h} for a, f, n, h in con.execute('SELECT id,field_id,name,sha256 FROM form_attachments WHERE response_id=?', (rid,))]})
+            found.append(describe_response(con, rid))
         count += 1
     return {'rows': found, 'total': total, 'filtered': count, 'page': page, 'pages': max(1, math.ceil(count / 25))}
 
@@ -383,7 +477,19 @@ def workspace(con, values):
         if page * 100 <= matched < (page + 1) * 100:
             labels.append({'id': identifier, 'kind': kind, 'title': name, 'payload': payload(con, identifier)})
         matched += 1
-    return {'forms': forms, 'labels': labels, 'labelTotal': matched, 'labelPage': page, 'labelPages': max(1, math.ceil(matched / 100)), 'inventoryId': inventory_id(con)}
+    from inventory_labels import settings_of
+    return {'labelSettings': settings_of(con), 'forms': forms, 'labels': labels, 'labelTotal': matched, 'labelPage': page, 'labelPages': max(1, math.ceil(matched / 100)), 'inventoryId': inventory_id(con)}
+
+
+def record_labels(con, rid):
+    """Etiquetas físicas de un material: su caja y su bolsa más interna."""
+    found = {}
+    current = con.execute('SELECT container_id FROM records WHERE id=?', (rid,)).fetchone()[0]
+    while current is not None:
+        parent, kind = con.execute('SELECT parent_id,kind FROM containers WHERE id=?', (current,)).fetchone()
+        identifier = con.execute("SELECT id FROM inventory_labels WHERE kind='container' AND target=?", (str(current),)).fetchone()[0]
+        found.setdefault('box' if kind == 'box' else 'bag', identifier); current = parent
+    return found
 
 
 def print_labels(con, values, request):
@@ -442,6 +548,18 @@ def dispatch(request):
             con.execute('UPDATE form_templates SET archived=? WHERE id=?', (int(archived), form['id'])); event(con, 'template.archive', form['id'], {'archived': archived})
         elif op == 'forms.submit':
             result['submission'] = submit(con, values, request)
+        elif op == 'forms.amend':
+            result['submission'] = amend(con, values, request)
+        elif op == 'forms.record':
+            result['recordInfo'] = record_info(con, limited(values.get('record'), 'Registro', 256, True))
+        elif op == 'forms.updateRecord':
+            from inventory_worker import update_manual
+            rid = limited(values.get('record'), 'Registro', 256, True)
+            if con.execute('SELECT 1 FROM form_responses WHERE record_id=?', (rid,)).fetchone():
+                raise ValueError('Este registro viene de una ficha. Corrígelo desde su ficha para mantenerlas iguales.')
+            update_manual(con, rid, values.get('values'))
+            set_record_location(con, rid, values.get('location'))
+            result['updatedRecord'] = rid
         elif op == 'forms.responses':
             result['responses'] = responses(con, values)
         elif op == 'forms.exportResponses':
@@ -459,12 +577,17 @@ def dispatch(request):
             if not row or hashlib.sha256(row[0]).hexdigest() != row[1]:
                 raise ValueError('Adjunto ausente o dañado; recupera el respaldo.')
             result.update(publish(values['output'], row[0], request))
-        elif op not in ('forms.open', 'forms.backup', 'labels.open', 'labels.resolve', 'labels.location', 'labels.preview', 'labels.export', 'labels.print'):
+        elif op not in ('forms.open', 'forms.backup', 'labels.open', 'labels.resolve', 'labels.location', 'labels.preview', 'labels.export', 'labels.print', 'labels.sheet'):
             raise ValueError('Operación de formularios no compatible.')
         sync_labels(con)
         if op == 'forms.backup':
             con.commit()
             result.update(backup(con, values, request))
+        if op in ('forms.submit', 'forms.amend') and result['submission']['record']:
+            result['submission']['labels'] = record_labels(con, result['submission']['record'])
+        if op == 'labels.sheet':
+            from inventory_labels import sheet
+            result.update(sheet(con, values, request))
         if op == 'labels.print':
             result.update(print_labels(con, values, request))
         if op == 'labels.resolve':
@@ -487,6 +610,6 @@ def dispatch(request):
                     raise ValueError('Exporta etiquetas como PNG o SVG.')
                 result.update(publish(values['output'], qr_bytes(data, values, suffix), request))
         cancelled(request); result['workspace'] = workspace(con, values)
-    if op == 'forms.submit':
+    if op in ('forms.submit', 'forms.amend', 'forms.updateRecord'):
         result.update(snapshot(request))
     return result

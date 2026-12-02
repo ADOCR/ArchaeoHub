@@ -85,6 +85,67 @@ class FormContracts(unittest.TestCase):
             self.assertEqual(old['fields'][0]['label'], 'Operación')
         con.close()
 
+    def test_amend_keeps_identity_history_attachment_and_location(self):
+        form = self.save(); one = self.root / 'uno.txt'; one.write_text('UNO')
+        first = self.call('forms.submit', form=form['id'], revision=1, location='Depósito A', values={'op': '2', 'box': '10', 'ceramics': '4', 'photo': str(one)})
+        row = self.call('forms.responses', form=form['id'])['responses']['rows'][0]
+        self.assertEqual((row['edits'], row['location']), (0, 'Depósito A'))
+        values = {k: v for k, v in row['values'].items() if v is not None}
+        fixed = {**values, 'box': '01', 'ceramics': 7}
+        result = self.call('forms.amend', response=row['id'], edits=0, values=fixed, location='Depósito B')
+        self.assertEqual((result['stats']['records'], result['stats']['quantity'], result['containers']), (1, 7, {'box': 1}))
+        again = self.call('forms.record', record=row['record'])['recordInfo']
+        self.assertEqual((again['location'], again['response']['edits'], again['response']['record']), ('Depósito B', 1, first['submission']['record']))
+        self.assertEqual(again['response']['values']['photo'], row['values']['photo'])
+        for bad in ({'edits': 0}, {'edits': 1, 'values': {**fixed, 'op': ''}}, {'edits': 1, 'values': {**fixed, 'photo': {'id': 'ajeno'}}}):
+            with self.assertRaises(ValueError): self.call('forms.amend', **{'response': row['id'], 'values': fixed, **bad})
+        two = self.root / 'dos.txt'; two.write_text('DOS')
+        self.call('forms.amend', response=row['id'], edits=1, values={**fixed, 'photo': str(two)})
+        self.assertEqual([a['name'] for a in self.call('forms.responses', form=form['id'])['responses']['rows'][0]['attachments']], ['dos.txt'])
+        con = sqlite3.connect(self.db)
+        try:
+            self.assertEqual(con.execute('SELECT COUNT(*) FROM form_attachments').fetchone()[0], 2)
+            before, after = con.execute("SELECT before_data,after_data FROM audit WHERE action='update' ORDER BY id LIMIT 1").fetchone()
+            self.assertEqual((json.loads(before)['q_cer'], json.loads(after)['q_cer']), (4, 7))
+            self.assertEqual(con.execute('SELECT quantity FROM materials WHERE field=?', ('q_cer',)).fetchall(), [(7.0,)])
+        finally: con.close()
+        with self.assertRaises(ValueError): self.call('forms.updateRecord', record=row['record'], values={'operacion': '3'})
+
+    def test_quick_record_update_and_imported_rejected(self):
+        added = worker.dispatch({'op': 'add', 'database': str(self.db), 'record': {'operacion': '2', 'caja': '1', 'q_cer': '3', 'ubicacion_fisica': 'Estante 4'}})
+        rid = added['rows'][0]['registro']; self.assertNotIn('ubicacion_fisica', added['rows'][0])
+        self.assertEqual(self.call('forms.record', record=rid)['recordInfo']['location'], 'Estante 4')
+        result = self.call('forms.updateRecord', record=rid, values={'operacion': '2', 'caja': '1', 'q_cer': '9'})
+        self.assertEqual((result['rows'][0]['registro'], result['stats']['quantity']), (rid, 9))
+        table = self.root / 'fuente.json'; table.write_text(json.dumps([{'registro': 'A1', 'cantidad_original': 1, 'cantidad_analisis': 1, 'usar_analisis': 'Sí'}]))
+        preview = worker.dispatch({'op': 'preview', 'database': str(self.db), 'source': str(table)})
+        worker.dispatch({'op': 'import', 'database': str(self.db), 'source': str(table), 'sourceDigest': preview['sourceDigest']})
+        self.call('forms.open')
+        self.assertTrue(self.call('forms.record', record='A1')['recordInfo']['imported'])
+        with self.assertRaises(ValueError): self.call('forms.updateRecord', record='A1', values={'operacion': '9'})
+
+    def test_mncr_label_sheets(self):
+        import inventory_labels
+        try: inventory_labels.font(11)
+        except ValueError: self.skipTest('Sin Arial ni Liberation Sans en este equipo.')
+        form = self.save(); saved = self.send(form, op='Op 2')['submission']['labels']
+        self.assertEqual(set(saved), {'box', 'bag'})
+        settings = {'siteName': 'Siglo Nuevo', 'investigator': 'Ana Vega', 'excavator': 'Ana Vega A.', 'year': '2026'}
+        out = self.root / 'cajas.pdf'
+        result = self.call('labels.sheet', style='box', labels=[saved['box']], settings=settings, output=str(out))
+        self.assertEqual((result['labelCount'], result['labelPages'], result['labelWarnings']), (1, 1, []))
+        self.assertTrue(out.read_bytes().startswith(b'%PDF'))
+        self.assertEqual(result['workspace']['labelSettings']['investigator'], 'Ana Vega')
+        bags = self.call('labels.sheet', style='bag', all=True, output=str(self.root / 'bolsas.pdf'))
+        self.assertEqual(bags['labelCount'], 2); self.assertTrue(any('fecha' in w for w in bags['labelWarnings']))
+        for bad in ({'style': 'bag', 'labels': [saved['box']]}, {'style': 'box', 'labels': [saved['bag']]}, {'style': 'otro', 'labels': [saved['box']]}, {'style': 'individual', 'labels': [saved['box']], 'number': '1'}):
+            with self.assertRaises(ValueError): self.call('labels.sheet', output=str(self.root / 'x.pdf'), **bad)
+        self.assertFalse((self.root / 'x.pdf').exists())
+        with self.assertRaises(FileExistsError): self.call('labels.sheet', style='box', labels=[saved['box']], output=str(out))
+        import inventory_labels as labels
+        self.assertEqual(labels.context_line({'operacion': 'Op 2', 'pozo': 'Pozo 7', 'nivel_std': '1', 'prof_desde_cm': 0, 'prof_hasta_cm': 10}), 'Op. 2 / Pz. 7 / Nv. 1 (0-10) cm')
+        self.assertEqual(labels.bare('Operculo', 'op'), 'Operculo')
+
     def test_attachments_are_copied_hashed_and_exported_without_overwrite(self):
         form = self.save(); source = self.root / 'prueba á.txt'; source.write_text('ORIGINAL')
         self.send(form, photo=str(source)); source.write_text('CAMBIÓ')

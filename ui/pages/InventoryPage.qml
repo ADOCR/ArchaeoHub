@@ -8,7 +8,23 @@ import "../components"
 ColumnLayout {
     id: page; objectName: "inventoryWorkspace"; spacing: 10
     property var stats: inventory.state.stats || ({})
-    function openEntry(){entryDialog.open()}
+    function openEntry(){if(entryDialog.record.length>0)fillEntry("",{},"");entryDialog.open()}
+    readonly property var entryKeys: ["operacion","pozo","contexto","trinchera","unidad","nivel_std","prof_desde_cm","prof_hasta_cm","caja","bolsa_grande","bolsita","fecha","cantidad_original","comentarios_laboratorio"]
+    readonly property var countKeys: ["q_arc","q_arc_coc","q_cer","q_ind","q_lit","q_const","q_muestra","q_vidrio"]
+    function fillEntry(record,raw,location){
+        entryDialog.record=record
+        let show=v=>v===undefined||v===null?"":String(v)
+        for(let i=0;i<entryKeys.length;i++)entryFields.itemAt(i).value=show(raw[entryKeys[i]])
+        for(let i=0;i<countKeys.length;i++)counts.itemAt(i).value=show(raw[countKeys[i]])
+        entryPlace.text=location
+    }
+    function correct(info){
+        detailDialog.close()
+        if(info.response){formsDialog.open();formsView.startEdit(info.response,info.form)}
+        else{entryDialog.open();fillEntry(info.id,info.raw,info.location)}
+    }
+    function openCollection(slug){chooserDialog.close();formsDialog.open();formsView.openTemplate(slug)}
+    function openChooser(){chooserDialog.open()}
     function openForms(){formsDialog.open();inventory.executeForm("forms.open",{})}
     RowLayout { Layout.fillWidth: true
         Symbol { name: "tools"; tint: Theme.accent }
@@ -19,7 +35,7 @@ ColumnLayout {
             ActionButton { text: qsTr("Nuevo inventario…"); enabled: !inventory.busy; onClicked: createDialog.open() }
             ActionButton { text: qsTr("Cargar inventario…"); symbol: "folder"; enabled: !inventory.busy; onClicked: openFile.open() }
             ActionButton { text: qsTr("Importar tabla…"); enabled: inventory.opened&&!inventory.busy; onClicked: sourceFile.open() }
-            ActionButton { text: qsTr("Ingresar material…"); variant: "primary"; enabled: inventory.opened&&!inventory.busy; onClicked: entryDialog.open() }
+            ActionButton { text: qsTr("Ingresar material…"); variant: "primary"; enabled: inventory.opened&&!inventory.busy; onClicked: page.openChooser() }
             ActionButton { text: qsTr("Exportar…"); enabled: inventory.opened&&!inventory.busy; onClicked: exportFile.open() }
             ActionButton { text: qsTr("Formularios y QR…"); enabled: inventory.opened&&!inventory.busy; onClicked: page.openForms() }
             ActionButton { text: qsTr("Cancelar"); visible: inventory.busy; onClicked: inventory.cancel() }
@@ -45,7 +61,7 @@ ColumnLayout {
                 Label { text: qsTr("Op. %1 · Pozo %2 · Nivel %3 · Caja %4 / Bolsa %5 / Bolsita %6").arg(modelData.operacion||"—").arg(modelData.pozo||"—").arg(modelData.nivel_std||"—").arg(modelData.caja||"—").arg(modelData.bolsa_grande||"—").arg(modelData.bolsita||"—"); textFormat: Text.PlainText; color: Theme.body; font.pixelSize: Theme.caption; Layout.fillWidth: true; elide: Text.ElideRight }
                 Label { text: modelData.cantidad_estado||""; textFormat: Text.PlainText; color: Theme.muted; font.pixelSize: Theme.caption; Layout.fillWidth: true; elide: Text.ElideRight }
             }
-            onClicked: { detail.text=JSON.stringify(modelData,null,2); detailDialog.open() }
+            onClicked: { detailDialog.record=modelData.registro; detailDialog.info=({}); detail.text=JSON.stringify(modelData,null,2); detailDialog.open(); inventory.executeForm("forms.record",{record:modelData.registro}) }
         }
         Label { anchors.centerIn: parent; visible: parent.count===0; text: inventory.opened?qsTr("Todavía no hay registros que mostrar."):qsTr("Tus materiales, su contexto y su recorrido, en un mismo inventario."); color: Theme.muted; width: parent.width-32; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter }
     }
@@ -56,8 +72,10 @@ ColumnLayout {
     }
     Label { text: qsTr("Exporta Inventario, Análisis, Pendientes y Procedencia a Excel, o todos los registros a CSV. La preparación MNCR conserva los tipos de colección separados; la entrega oficial necesita su plantilla digital, sin alterar columnas."); color: Theme.muted; font.pixelSize: Theme.caption; wrapMode: Text.Wrap; Layout.fillWidth: true }
 
-    Connections { target: inventory; function onCompleted(ok) { if(ok&&inventory.operation==="preview"&&Object.keys(inventory.preview).length>0) previewDialog.open(); if(ok&&entryDialog.saving){
+    Connections { target: inventory; function onCompleted(ok) { if(ok&&inventory.operation==="forms.record")detailDialog.info=inventory.formResult.recordInfo; if(ok&&inventory.operation==="preview"&&Object.keys(inventory.preview).length>0) previewDialog.open(); if(ok&&entryDialog.saving){
         entryDialog.close();entryDialog.saving=false;
+        if(entryDialog.record.length>0){fillEntry("",{},"");return}
+        entryPlace.text="";
         for(let i=0;i<counts.count;i++)counts.itemAt(i).value="";
         for(let i of [10,12,13])entryFields.itemAt(i).value="";
     } else if(!ok)entryDialog.saving=false } }
@@ -66,7 +84,31 @@ ColumnLayout {
     FileDialog { id: sourceFile; title: qsTr("Revisar fuente normalizada"); nameFilters: [qsTr("Tablas normalizadas (*.json *.xlsx *.csv)")]; onAccepted: inventory.reviewImport(selectedFile) }
     FileDialog { id: exportFile; title: qsTr("Exportar sin reemplazar archivos"); fileMode: FileDialog.SaveFile; nameFilters: [qsTr("Excel (*.xlsx)"),qsTr("CSV (*.csv)")]; defaultSuffix: selectedNameFilter.index===0?"xlsx":"csv"; onAccepted: inventory.exportFile(selectedFile) }
     Dialog { id: formsDialog; title: qsTr("Formularios y etiquetas del inventario"); modal: true; anchors.centerIn: Overlay.overlay; width: Math.min(1160,page.width); height: Math.min(780,page.height); standardButtons: Dialog.Close
-        contentItem: InventoryForms { }
+        contentItem: InventoryForms { id: formsView }
+    }
+    Dialog { id: chooserDialog; objectName: "inventoryChooser"; title: qsTr("¿Qué vas a ingresar?"); modal: true; anchors.centerIn: Overlay.overlay; width: Math.min(700,page.width); height: Math.min(implicitHeight,page.height); standardButtons: Dialog.Cancel
+        contentItem: ScrollView { id: chooserScroll; clip: true; contentWidth: availableWidth
+            ColumnLayout { width: chooserScroll.availableWidth; spacing: 8
+                Label { text: qsTr("Elige la colección según el manual del MNCR. Cada una abre su propia ficha y se mantiene separada de las demás."); color: Theme.body; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                Repeater {
+                    model: [
+                        {title: qsTr("Material fragmentario"), hint: qsTr("Anexo 3. Cerámica, lítica, arcilla, vidrio, material constructivo"), slug: "ingreso-material-fragmentario-v1"},
+                        {title: qsTr("Artefactos"), hint: qsTr("Anexo 4. Piezas registradas una por una"), slug: "ingreso-artefactos-v1"},
+                        {title: qsTr("Restos óseos humanos"), hint: qsTr("Anexo 5. Individuos y partes anatómicas"), slug: "ingreso-restos-humanos-v1"},
+                        {title: qsTr("Fauna"), hint: qsTr("Anexo 6. Vertebrados e invertebrados"), slug: "ingreso-fauna-v1"},
+                        {title: qsTr("Muestras botánicas"), hint: qsTr("Anexo 7. Semillas, madera y otros restos vegetales"), slug: "ingreso-botanica-v1"},
+                        {title: qsTr("Carbón vegetal"), hint: qsTr("Anexo 8. Muestras y radiometría"), slug: "ingreso-carbon-v1"}]
+                    delegate: RowLayout { id: option; required property var modelData; Layout.fillWidth: true; spacing: 8
+                        ColumnLayout { Layout.fillWidth: true; spacing: 1
+                            Label { text: option.modelData.title; color: Theme.ink; font.weight: Font.DemiBold; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                            Label { text: option.modelData.hint; color: Theme.muted; font.pixelSize: Theme.caption; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                        }
+                        ActionButton { visible: option.modelData.slug==="ingreso-material-fragmentario-v1"; text: qsTr("Rápido"); Accessible.name: qsTr("Ingreso rápido de material fragmentario"); enabled: !inventory.busy; onClicked: {chooserDialog.close();page.openEntry()} }
+                        ActionButton { text: qsTr("Abrir ficha"); Accessible.name: qsTr("Abrir ficha: %1").arg(option.modelData.title); enabled: !inventory.busy; onClicked: page.openCollection(option.modelData.slug) }
+                    }
+                }
+            }
+        }
     }
     Dialog { id: createDialog; title: qsTr("Nuevo inventario"); modal: true; anchors.centerIn: Overlay.overlay; width: Math.min(500,page.width); standardButtons: Dialog.Ok|Dialog.Cancel
         ColumnLayout { anchors.fill: parent
@@ -86,10 +128,15 @@ ColumnLayout {
             ActionButton { text: qsTr("Confirmar importación"); variant: "primary"; enabled: !inventory.busy&&!inventory.preview.alreadyImported&&(inventory.preview.collisions||[]).length===0; onClicked: { previewDialog.close();inventory.importReviewed() } }
         }
     }
-    Dialog { id: detailDialog; title: qsTr("Registro y trazabilidad"); modal: true; anchors.centerIn: Overlay.overlay; width: Math.min(760,page.width); height: Math.min(580,page.height); standardButtons: Dialog.Close
-        ScrollView { anchors.fill: parent; TextArea { id: detail; readOnly: true; textFormat: TextEdit.PlainText; wrapMode: TextEdit.Wrap; color: Theme.body; font.pixelSize: Theme.caption } }
+    Dialog { id: detailDialog; property string record: ""; property var info: ({}); title: qsTr("Registro y trazabilidad"); modal: true; anchors.centerIn: Overlay.overlay; width: Math.min(760,page.width); height: Math.min(580,page.height); standardButtons: Dialog.Close
+        contentItem: ColumnLayout { spacing: 8
+            Label { text: detailDialog.info.location?qsTr("Ubicación física: %1").arg(detailDialog.info.location):qsTr("Sin ubicación física registrada"); color: Theme.body; textFormat: Text.PlainText; wrapMode: Text.Wrap; Layout.fillWidth: true }
+            Label { visible: !!detailDialog.info.imported; text: qsTr("Este registro viene de una tabla importada; no se corrige aquí para conservar su procedencia."); color: Theme.muted; wrapMode: Text.Wrap; Layout.fillWidth: true }
+            ActionButton { visible: !detailDialog.info.imported; text: qsTr("Corregir…"); variant: "primary"; enabled: !inventory.busy&&detailDialog.info.id===detailDialog.record; onClicked: page.correct(detailDialog.info) }
+            ScrollView { Layout.fillWidth: true; Layout.fillHeight: true; TextArea { id: detail; readOnly: true; textFormat: TextEdit.PlainText; wrapMode: TextEdit.Wrap; color: Theme.body; font.pixelSize: Theme.caption } }
+        }
     }
-    Dialog { id: entryDialog; property bool saving: false; title: qsTr("Ingreso de material fragmentario"); modal: true; anchors.centerIn: Overlay.overlay; width: Math.min(760,page.width); height: Math.min(650,page.height); standardButtons: Dialog.Close
+    Dialog { id: entryDialog; property bool saving: false; property string record: ""; title: record.length>0?qsTr("Corregir material fragmentario"):qsTr("Ingreso de material fragmentario"); modal: true; anchors.centerIn: Overlay.overlay; width: Math.min(760,page.width); height: Math.min(650,page.height); standardButtons: Dialog.Close
         contentItem: ScrollView { clip: true; contentWidth: availableWidth; enabled: !inventory.busy
             ColumnLayout { width: parent.width; spacing: 10
                 Label { text: qsTr("Cada ingreso representa un contexto y envase. Cantidad cuenta unidades de material, no bolsitas. No se infieren profundidades."); color: Theme.body; Layout.fillWidth: true; wrapMode: Text.Wrap }
@@ -110,14 +157,17 @@ ColumnLayout {
                         }
                     }
                 }
-            Label { visible: inventory.error; text: inventory.message; textFormat: Text.PlainText; color: Theme.error; wrapMode: Text.Wrap; Layout.fillWidth: true }
-                ActionButton { text: qsTr("Guardar ingreso"); variant: "primary"; enabled: !inventory.busy
+                Label { text: qsTr("¿Dónde queda guardada la caja? (depósito, estante, posición; si se conoce)"); color: Theme.body; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                AppField { id: entryPlace; Layout.fillWidth: true; Accessible.name: qsTr("Ubicación física de la caja") }
+                Label { visible: inventory.error; text: inventory.message; textFormat: Text.PlainText; color: Theme.error; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                ActionButton { text: entryDialog.record.length>0?qsTr("Guardar corrección"):qsTr("Guardar ingreso"); variant: "primary"; enabled: !inventory.busy
                     onClicked: {
-                        let row={};let keys=["operacion","pozo","contexto","trinchera","unidad","nivel_std","prof_desde_cm","prof_hasta_cm","caja","bolsa_grande","bolsita","fecha","cantidad_original","comentarios_laboratorio"];
-                        for(let i=0;i<keys.length;i++)row[keys[i]]=entryFields.itemAt(i).value;
-                        keys=["q_arc","q_arc_coc","q_cer","q_ind","q_lit","q_const","q_muestra","q_vidrio"];
-                        for(let i=0;i<keys.length;i++)row[keys[i]]=counts.itemAt(i).value;
-                        entryDialog.saving=true;inventory.add(row)
+                        let row={};
+                        for(let i=0;i<page.entryKeys.length;i++)row[page.entryKeys[i]]=entryFields.itemAt(i).value;
+                        for(let i=0;i<page.countKeys.length;i++)row[page.countKeys[i]]=counts.itemAt(i).value;
+                        entryDialog.saving=true;
+                        if(entryDialog.record.length>0)inventory.executeForm("forms.updateRecord",{record:entryDialog.record,values:row,location:entryPlace.text})
+                        else{if(entryPlace.text.length>0)row.ubicacion_fisica=entryPlace.text;inventory.add(row)}
                     }
                 }
             }

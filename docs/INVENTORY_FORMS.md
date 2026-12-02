@@ -47,6 +47,23 @@ Mover/copiar `.ahinv` conserva las etiquetas; las copias son respaldos del mismo
 inventario, no proyectos nuevos ni archivos que puedan sincronizarse solos.
 Cambiar el estante no exige reimprimir: se actualiza la ubicación en la base.
 
+### Etiquetas según el MNCR
+
+**Envases y QR → Imprimir según el MNCR** genera PDF carta a 300 ppp con Arial
+(`modules/inventory/inventory_labels.py`). Manual MNCR 2016:
+
+- **Cajas** (p. 55 y 61, Figura 20): encabezado Arial 14 negrita, cuerpo Arial 11;
+  incluye contexto y bienes. Materia prima de artefactos: línea para llenar a mano.
+- **Bolsas y muestras** (p. 25-27, Figura 3): tarjeta de 10 x 5,5 cm. Por defecto en
+  blanco, con guía para escribir con marcador indeleble, porque el manual no
+  recomienda imprimirlas. El número encerrado de la Figura 3A no se llena: el manual
+  no define qué representa.
+- **Empaque individual** (p. 55 y 62, Figura 23): encabezado Arial 20 negrita.
+
+El QR va fuera del cuadro oficial. La arcilla, el material constructivo y las
+muestras se rotulan «otro»; no se equiparan con «adobe». La etiqueta de monumentos
+varios por provincia (Figura 21) no se genera: el inventario es de un monumento.
+
 ## Arquitectura y datos
 
 Frontend `ui/pages/InventoryForms.qml`, puente asíncrono `InventoryController` y
@@ -64,6 +81,17 @@ Los adjuntos se copian como BLOB con nombre y SHA-256; no se ejecutan ni abren.
 No dependen de carpetas `uploads/`, ni se registra su ruta local en la respuesta.
 Material, respuesta y adjuntos se guardan en una transacción. Un error revierte
 el ingreso completo. El historial local no protege contra el dueño del archivo.
+
+### Corregir lo ingresado
+
+Desde **Respuestas → (ficha) → Corregir…** o desde la lista de materiales →
+**Corregir…**. Se usan los campos de la versión con que se guardó. El registro y
+su etiqueta conservan su identidad; los valores anteriores quedan en
+`form_events` (`response.amend`) y `audit` (`update`), y los adjuntos sustituidos
+se conservan en la base. Un registro importado de una tabla no se corrige aquí.
+
+La ubicación física puede anotarse al ingresar o corregir. Se guarda en el envase
+más cercano que ya la tenga o, si no hay, en el exterior (la caja).
 
 ## Permisos, respaldo y límites
 

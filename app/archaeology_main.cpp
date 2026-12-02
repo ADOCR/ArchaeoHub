@@ -29,6 +29,8 @@ int main(int argc,char **argv) {
     for(int i=1;i<argc;++i)if(QString::fromLocal8Bit(argv[i])=="--smoke-test")smoke=true;
     if(smoke){qputenv("QT_QPA_PLATFORM","offscreen");QApplication::setAttribute(Qt::AA_UseSoftwareOpenGL);}
     QApplication app(argc,argv);
+    // El estilo nativo casi no distingue los textos largos dentro de una pestaña.
+    app.setStyleSheet(QStringLiteral("QPlainTextEdit{border:1px solid #808890}QPlainTextEdit:focus{border:1px solid #0B9F8A}"));
     app.setOrganizationName("ADOCR");app.setApplicationName("ArchaeoWorkspace");
     app.setApplicationDisplayName(QStringLiteral("ArchaeoHub — Espacio arqueológico"));app.setApplicationVersion(WORKBENCH_VERSION);
     QLocale::setDefault(QLocale(QLocale::Spanish,QLocale::CostaRica));

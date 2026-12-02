@@ -53,13 +53,14 @@ ColumnLayout {
         AppField { id: field; Layout.fillWidth: true; placeholderText: parent.hint; Accessible.name: parent.label }
     }
     component Area: ColumnLayout {
+        id: areaBox
         property string label: ""
         property alias text: area.text
         spacing: 4
         Label { text: parent.label; color: Theme.body; font.pixelSize: Theme.caption }
         ScrollView {
             Layout.fillWidth: true; Layout.preferredHeight: 92; clip: true
-            TextArea { id: area; selectByMouse: true; wrapMode: TextEdit.Wrap }
+            AppTextArea { id: area; Accessible.name: areaBox.label }
         }
     }
     function showTab(index) { tabs.currentIndex = index }
@@ -513,7 +514,7 @@ ColumnLayout {
                 Field { id: reason; Layout.fillWidth: true; label: qsTr("Motivo del registro o del cambio") }
                 Label { Layout.fillWidth: true; text: qsTr("Responsable: %1").arg(page.actor || qsTr("Pendiente de indicar en Más")); color: Theme.muted; wrapMode: Text.Wrap }
                 ActionButton { text: qsTr("Atributos avanzados"); onClicked: editor.extra = !editor.extra }
-                TextArea { id: attributes; Layout.fillWidth: true; Layout.preferredHeight: 105; visible: editor.extra; selectByMouse: true; wrapMode: TextEdit.WrapAnywhere }
+                AppTextArea { id: attributes; Layout.fillWidth: true; Layout.minimumHeight: 105; visible: editor.extra; wrapMode: TextEdit.WrapAnywhere; Accessible.name: qsTr("Atributos avanzados") }
                 Label { Layout.fillWidth: true; text: editor.error; wrapMode: Text.Wrap; color: Theme.error; textFormat: Text.PlainText }
             }
         }

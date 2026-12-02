@@ -21,6 +21,7 @@
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#include <QJSValue>
 #include <QQuickWindow>
 #include <QQuickItem>
 #include <QWheelEvent>
@@ -129,6 +130,9 @@ int main(int argc,char **argv){
     parser.addOption({"chaos-iterations","Number of rapid UI actions","number","1500"});
     parser.addOption({"document-library","Open the document library workspace during UI verification"});
     parser.addOption({"inventory-entry","Show the material entry form during isolated UI verification"});
+    parser.addOption({"inventory-correct","Correct an existing record during isolated UI verification","record"});parser.addOption({"inventory-correct-save","Save the opened correction during isolated UI verification"});
+    parser.addOption({"inventory-label-dialog","Show the MNCR label dialog during isolated UI verification","style"});
+    parser.addOption({"inventory-chooser","Show the collection chooser during isolated UI verification"});parser.addOption({"inventory-collection","Open a built-in intake form during isolated UI verification","slug"});
     parser.addOption({"inventory-forms","Show inventory form templates during isolated UI verification"});
     parser.addOption({"inventory-labels","Show inventory labels during isolated UI verification"});
     parser.addOption({"inventory-form-editor","Show the inventory field editor during isolated UI verification"});
@@ -386,6 +390,32 @@ int main(int argc,char **argv){
         });
         if(parser.isSet("inventory-open"))QTimer::singleShot(100,&app,[&]{inventory.open(QUrl::fromLocalFile(parser.value("inventory-open")));});
         if(parser.isSet("inventory-entry"))QTimer::singleShot(300,&app,[&]{if(auto page=window->findChild<QObject*>("inventoryWorkspace"))QMetaObject::invokeMethod(page,"openEntry");});
+        if(parser.isSet("inventory-chooser"))QTimer::singleShot(300,&app,[&]{if(auto page=window->findChild<QObject*>("inventoryWorkspace"))QMetaObject::invokeMethod(page,"openChooser");});
+        if(parser.isSet("inventory-collection")){
+            auto started=std::make_shared<bool>(false);
+            QObject::connect(&inventory,&inventory::InventoryController::completed,&app,[&,started](bool ok){
+                if(!ok||*started||!inventory.opened())return;
+                *started=true;if(auto page=window->findChild<QObject*>("inventoryWorkspace"))QMetaObject::invokeMethod(page,"openCollection",Q_ARG(QVariant,QVariant(parser.value("inventory-collection"))));
+            });
+        }
+        if(parser.isSet("inventory-correct")){
+            auto step=std::make_shared<int>(0);
+            QObject::connect(&inventory,&inventory::InventoryController::completed,&app,[&,step](bool ok){
+                if(!ok||!inventory.opened())return;
+                if(*step==0){*step=1;inventory.executeForm("forms.record",{{"record",parser.value("inventory-correct")}});}
+                else if(*step==1&&inventory.operation()=="forms.record"){*step=2;if(auto page=window->findChild<QObject*>("inventoryWorkspace"))QMetaObject::invokeMethod(page,"correct",Q_ARG(QVariant,QVariant(inventory.formResult()["recordInfo"])));
+                    if(parser.isSet("inventory-correct-save"))QTimer::singleShot(300,&app,[&]{if(auto forms=window->findChild<QObject*>("inventoryFormsWorkspace"))QMetaObject::invokeMethod(forms,"saveAnswers");});}
+            });
+        }
+        if(parser.isSet("inventory-label-dialog")){
+            auto step=std::make_shared<int>(0);
+            QObject::connect(&inventory,&inventory::InventoryController::completed,&app,[&,step](bool ok){
+                if(!ok||!inventory.opened()||*step>1)return;
+                auto page=window->findChild<QObject*>("inventoryWorkspace");auto forms=window->findChild<QObject*>("inventoryFormsWorkspace");
+                if(*step==0){*step=1;QMetaObject::invokeMethod(page,"openForms");}
+                else{*step=2;QMetaObject::invokeMethod(forms,"showTab",Q_ARG(QVariant,QVariant(2)));QMetaObject::invokeMethod(forms,"printLabels",Q_ARG(QVariant,QVariant(parser.value("inventory-label-dialog"))),Q_ARG(QVariant,QVariant(QVariantList{})));}
+            });
+        }
         if(parser.isSet("inventory-appearance")){
             auto started=std::make_shared<bool>(false);
             QObject::connect(&inventory,&inventory::InventoryController::completed,&app,[&,started](bool ok){
@@ -526,7 +556,7 @@ int main(int argc,char **argv){
             const bool archaeologyReady=hub.route()!="archaeology"||window->findChild<QObject*>("archaeologyPage");
             writeReport(parser.value("report"),{{"ok",saved&&moduleReady&&archaeologyReady&&warningSnapshot().isEmpty()},{"startupMs",readyMs},{"route",hub.route()},
                 {"archaeology",QJsonObject{{"pageReady",archaeologyReady},{"records",archaeologyWorkspace.records().size()},{"tasks",archaeologyWorkspace.tasks().size()},{"projectOpen",!archaeologyWorkspace.project().isEmpty()}}},
-                {"qmlWarnings",QJsonArray::fromStringList(warningSnapshot())},{"qrAppearance",appearanceCheck},{"inventoryFormsReady",formsReady},{"inventoryQrReady",qrReady},{"inventoryQrStatus",qrItem?qrItem->property("status").toInt():-1},{"inventoryEditorReady",editorReady},{"pdfPreviewReady",pdfPreviewReady},{"pdfAccess",pdfAccess},{"glassSurfaces",glassSurfaces},{"graphicsApi",int(window->rendererInterface()->graphicsApi())},{"uiNetworkRequestsBlocked",uiNetworkPolicy.blocked->load()},{"buttonStyles",buttonStyles},{"coordinateUi",coordinateUi},{"catalogZoom",zoomCheck},{"screenshotSaved",saved},{"windowIconSet",!window->icon().isNull()},{"transcriptionReady",transcription.ready()},{"inventoryOpened",inventory.opened()},{"inventoryRecords",inventory.state().value("stats").toMap().value("records").toInt()},{"libraryReady",documentLibrary.readyCount()},{"libraryTopics",documentLibrary.topics().size()},{"catalogOpened",catalog.opened()},{"catalogSite",catalog.state().value("site").toString()}});app.exit(saved&&moduleReady&&archaeologyReady&&warningSnapshot().isEmpty()?0:5);
+                {"qmlWarnings",QJsonArray::fromStringList(warningSnapshot())},{"qrAppearance",appearanceCheck},{"inventoryFormsReady",formsReady},{"inventoryForm",formItem?QJsonObject{{"slug",formItem->property("selectedForm").toMap().value("slug").toString()},{"answers",QJsonObject::fromVariantMap(formItem->property("answers").value<QJSValue>().toVariant().toMap())}}:QJsonObject{}},{"inventoryQrReady",qrReady},{"inventoryQrStatus",qrItem?qrItem->property("status").toInt():-1},{"inventoryEditorReady",editorReady},{"pdfPreviewReady",pdfPreviewReady},{"pdfAccess",pdfAccess},{"glassSurfaces",glassSurfaces},{"graphicsApi",int(window->rendererInterface()->graphicsApi())},{"uiNetworkRequestsBlocked",uiNetworkPolicy.blocked->load()},{"buttonStyles",buttonStyles},{"coordinateUi",coordinateUi},{"catalogZoom",zoomCheck},{"screenshotSaved",saved},{"windowIconSet",!window->icon().isNull()},{"transcriptionReady",transcription.ready()},{"inventoryOpened",inventory.opened()},{"inventoryRecords",inventory.state().value("stats").toMap().value("records").toInt()},{"libraryReady",documentLibrary.readyCount()},{"libraryTopics",documentLibrary.topics().size()},{"catalogOpened",catalog.opened()},{"catalogSite",catalog.state().value("site").toString()}});app.exit(saved&&moduleReady&&archaeologyReady&&warningSnapshot().isEmpty()?0:5);
         });smokeTimer->start();}
         return app.exec();
     }catch(const std::exception &error){

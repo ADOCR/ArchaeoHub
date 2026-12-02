@@ -185,7 +185,10 @@ def create(request):
     return snapshot(request)
 
 CONTEXT_FIELDS=('operacion','pozo','contexto','trinchera','unidad','nivel_std','prof_desde_cm','prof_hasta_cm')
-def put_record(con,data,raw,source_id=None,revision=1):
+def put_materials(con,rid,data):
+    con.executemany('INSERT INTO materials VALUES(?,?,?)',[(rid,k,number(v,k)) for k,v in data.items() if k in CATEGORIES or k.startswith('n_')])
+def place(con,data,source_id=None):
+    """Valida el registro y devuelve su contexto, envase y colección, creándolos si faltan."""
     rid=text(data.get('registro'))
     if not rid or len(rid)>256:raise ValueError('Cada registro requiere un identificador estable de hasta 256 caracteres.')
     for key in ('cantidad_original','cantidad_analisis','suma_desglose',*CATEGORIES):number(data.get(key),key)
@@ -202,9 +205,25 @@ def put_record(con,data,raw,source_id=None,revision=1):
         parent=con.execute('SELECT id FROM containers WHERE signature=?',(signature,)).fetchone()[0]
     collection=data.get('collection_type') or ('artefactos' if yes(data.get('es_artefacto')) else 'pendiente' if source_id else 'fragmentaria')
     if collection not in COLLECTIONS:raise ValueError('Tipo de colección no reconocido.')
+    return context_id,parent,collection
+def put_record(con,data,raw,source_id=None,revision=1):
+    context_id,parent,collection=place(con,data,source_id);rid=text(data.get('registro'))
     con.execute('INSERT INTO records VALUES(?,?,?,?,?,?,?,?)',(rid,context_id,parent,source_id,collection,dumps(data),dumps(raw),revision))
-    con.executemany('INSERT INTO materials VALUES(?,?,?)',[(rid,k,number(v,k)) for k,v in data.items() if k in CATEGORIES or k.startswith('n_')])
+    put_materials(con,rid,data)
     con.execute('INSERT INTO audit(record_id,action,at,after_data) VALUES(?,?,?,?)',(rid,'import' if source_id else 'create',stamp(),dumps(data)))
+
+def update_manual(con,rid,changes):
+    """Corrige un registro ingresado a mano conservando su identidad; el valor anterior queda en audit."""
+    if not isinstance(changes,dict):raise ValueError('Corrección inválida.')
+    row=con.execute('SELECT data,raw_data,source_id,revision FROM records WHERE id=?',(rid,)).fetchone()
+    if not row:raise ValueError('No se encuentra el registro que quieres corregir.')
+    if row[2] is not None:raise ValueError('Este registro viene de una tabla importada. Corrige la fuente para conservar su procedencia.')
+    raw={**json.loads(row[1]),**changes};raw.pop('registro',None)
+    data=prepare_manual({**raw,'registro':rid})
+    context,container,collection=place(con,data)
+    con.execute('UPDATE records SET context_id=?,container_id=?,collection=?,data=?,raw_data=?,revision=? WHERE id=?',(context,container,collection,dumps(data),dumps(raw),row[3]+1,rid))
+    con.execute('DELETE FROM materials WHERE record_id=?',(rid,));put_materials(con,rid,data)
+    con.execute('INSERT INTO audit(record_id,action,at,before_data,after_data) VALUES(?,?,?,?,?)',(rid,'update',stamp(),row[0],dumps(data)))
 
 def load_source(path):
     p=Path(path)
@@ -315,18 +334,23 @@ def prepare_manual(data):
     return row
 
 def add(request):
+    location=request['record'].pop('ubicacion_fisica',None)
     row=prepare_manual(request['record'])
     with database(request['database']) as con,con:
         cancelled(request)
         if text(row.get('duplicado_de')) and not con.execute('SELECT 1 FROM records WHERE id=?',(row['duplicado_de'],)).fetchone():raise ValueError('El registro original del duplicado no existe en este inventario.')
-        put_record(con,row,request['record']);cancelled(request)
+        put_record(con,row,request['record'])
+        if location:
+            from inventory_forms import initialize,set_record_location
+            initialize(con);set_record_location(con,row['registro'],location)
+        cancelled(request)
     return snapshot(request)
 
 def snapshot(request):
     with database(request['database']) as con:
         rows=[json.loads(x[0]) for x in con.execute('SELECT data FROM records ORDER BY rowid')]
         metadata={k:json.loads(v) for k,v in con.execute('SELECT key,value FROM metadata')}
-        containers={kind:n for kind,n in con.execute('SELECT kind,COUNT(*) FROM containers GROUP BY kind')}
+        containers={kind:n for kind,n in con.execute('WITH RECURSIVE used(id) AS (SELECT container_id FROM records WHERE container_id IS NOT NULL UNION SELECT c.parent_id FROM containers c JOIN used u ON c.id=u.id WHERE c.parent_id IS NOT NULL) SELECT kind,COUNT(*) FROM containers WHERE id IN (SELECT id FROM used) GROUP BY kind')}
     stats=statistics(rows);query=text(request.get('query')).casefold();pending=request.get('pendingOnly',False)
     shown=[r for r in rows if (not query or query in dumps(r).casefold()) and (not pending or not usable(r))]
     page=max(0,int(request.get('page',0)));page_size=100
