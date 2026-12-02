@@ -39,6 +39,9 @@ public:
     Q_INVOKABLE void cancel();
     Q_INVOKABLE void executeForm(const QString &action,const QVariantMap &values=QVariantMap());
     Q_INVOKABLE QString localPath(const QUrl &file) const{return file.isLocalFile()?file.toLocalFile():QString();}
+    // Plantilla incluida en el programa con ese identificador; vacía si no existe.
+    Q_INVOKABLE QVariantMap builtInTemplate(const QString &slug) const;
+    Q_INVOKABLE void openOutput() const;
     bool request(QJsonObject value);
     QJsonObject lastResult() const{return m_result;}
 signals:

@@ -9,6 +9,13 @@ cinco colecciones que hasta ahora no tenían dónde registrarse en el Hub
 una ficha digital que crea el registro con la colección correcta, en vez de
 depender de que cada ingreso se edite a mano en la tabla general.
 
+## Abrir desde «Ingresar material…»
+
+**Inventario → Ingresar material…** muestra las seis colecciones del MNCR y abre
+la ficha elegida. Si el inventario aún no la tiene, la agrega desde las
+incluidas en el programa; si ya existe, usa esa misma, con los cambios que le
+hayas hecho. Una ficha archivada se abre sin permitir guardar hasta reactivarla.
+
 ## Importar
 
 Igual que la plantilla de fragmentaria: **Formularios y QR → Formularios →

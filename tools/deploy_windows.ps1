@@ -38,9 +38,9 @@ foreach($module in @('catalog','coordinates','transcription','documents','invent
 $spreadsheetEngine=Join-Path $hubRoot 'build\modules\coordinates\spreadsheets'
 if(-not(Test-Path -LiteralPath $spreadsheetEngine)){throw 'Build the spreadsheet engine first.'}
 Copy-Item -LiteralPath $spreadsheetEngine -Destination (Join-Path $StagingDirectory 'modules\coordinates') -Recurse -Force
-& (Join-Path $qtTools 'windeployqt.exe') --qtpaths (Join-Path $qtTools 'qtpaths.exe') --release --no-translations --compiler-runtime --no-quick-import --dir $StagingDirectory (Join-Path $StagingDirectory 'ArchaeoHub.exe')
+& (Join-Path $qtTools 'windeployqt.exe') --qtpaths (Join-Path $qtTools 'qtpaths.exe') --release --no-translations --compiler-runtime --no-quick-import --skip-plugin-types sqldrivers --dir $StagingDirectory (Join-Path $StagingDirectory 'ArchaeoHub.exe')
 if($LASTEXITCODE -ne 0){throw 'Qt deployment failed.'}
-& (Join-Path $qtTools 'windeployqt.exe') --qtpaths (Join-Path $qtTools 'qtpaths.exe') --release --no-translations --compiler-runtime --no-quick-import --dir $StagingDirectory (Join-Path $StagingDirectory 'ArchaeoWorkspace.exe')
+& (Join-Path $qtTools 'windeployqt.exe') --qtpaths (Join-Path $qtTools 'qtpaths.exe') --release --no-translations --compiler-runtime --no-quick-import --skip-plugin-types sqldrivers --dir $StagingDirectory (Join-Path $StagingDirectory 'ArchaeoWorkspace.exe')
 if($LASTEXITCODE -ne 0){throw 'Qt Widgets deployment failed.'}
 $qmlTarget=Join-Path $StagingDirectory 'qml'
 function Copy-QmlModule([string]$RelativePath,[switch]$OnlyRootFiles){
@@ -86,12 +86,15 @@ foreach($name in @('README.md','ARCHITECTURE.md','MODULES.md','BUILDING.md','DES
     $oldCopy=Join-Path $docsTarget $name
     if(Test-Path -LiteralPath $oldCopy -PathType Leaf){Remove-Item -LiteralPath $oldCopy}
 }
-foreach($name in @('MIGRATION_PLAN.md','AUDIT.md','DATABASE.md','COORDINATE_MODULE_PLAN.md','CRS_REVIEW.md','SOURCES.md','VALIDATION.md','CATALOG_PARITY_REVIEW.md','INVENTORY.md','INVENTORY_FORMS.md','MATERIAL_INTAKE_TEMPLATE.md','DOCUMENT_LIBRARY.md','PDF_WORKBENCH.md','TESTING.md','PUBLISHING.md','ARCHAEOLOGY_CONTRACTS.md','ARCHAEOLOGY_DATA.md','ARCHAEOLOGY_GIS.md','ARCHAEOLOGY_MEDIA.md','ARCHAEOLOGY_TASKS.md','GUIA_ARQUEOLOGICA.md','ARCHAEOLOGY_REVIEW.md','ENTREGA_0.7.0.md')){
+foreach($name in @('MIGRATION_PLAN.md','AUDIT.md','DATABASE.md','COORDINATE_MODULE_PLAN.md','CRS_REVIEW.md','SOURCES.md','VALIDATION.md','CATALOG_PARITY_REVIEW.md','INVENTORY.md','INVENTORY_FORMS.md','MATERIAL_INTAKE_TEMPLATE.md','SPECIALIZED_INTAKE_TEMPLATES.md','DOCUMENT_LIBRARY.md','PDF_WORKBENCH.md','TESTING.md','PUBLISHING.md','ARCHAEOLOGY_CONTRACTS.md','ARCHAEOLOGY_DATA.md','ARCHAEOLOGY_GIS.md','ARCHAEOLOGY_MEDIA.md','ARCHAEOLOGY_TASKS.md','GUIA_ARQUEOLOGICA.md','ARCHAEOLOGY_REVIEW.md','ENTREGA_0.7.0.md')){
     $source=Join-Path (Join-Path $hubRoot 'docs') $name
     if(Test-Path -LiteralPath $source){Copy-Item -LiteralPath $source -Destination $docsTarget -Force}
 }
 $templateTarget=Join-Path $StagingDirectory 'templates';New-Item -ItemType Directory -Path $templateTarget -Force | Out-Null
 Copy-Item -LiteralPath (Join-Path $hubRoot 'resources\form-templates\material-intake.json') -Destination (Join-Path $templateTarget 'Ingreso_material_fragmentario.json') -Force
+foreach($name in @('artefactos','humanos','fauna','botanica','carbon')){
+    Copy-Item -LiteralPath (Join-Path $hubRoot "resources\form-templates\$name-intake.json") -Destination (Join-Path $templateTarget "Ingreso_$name.json") -Force
+}
 $engineeringTarget=Join-Path $docsTarget 'engineering'
 New-Item -ItemType Directory -Path (Join-Path $engineeringTarget 'references') -Force | Out-Null
 $engineeringSource=Join-Path $hubRoot 'docs\engineering\SKILL.md'

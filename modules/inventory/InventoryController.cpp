@@ -1,5 +1,6 @@
 #include "InventoryController.h"
 #include <QCoreApplication>
+#include <QDesktopServices>
 #include <QDir>
 #include <QFile>
 #include <QJsonDocument>
@@ -29,7 +30,7 @@ InventoryController::InventoryController(TaskManager &tasks,const QString &profi
         if(m_operation=="preview")m_preview=m_result.toVariantMap();
         else if(m_result.contains("database")){if(m_database!=m_result["database"].toString())m_workspace.clear();m_database=m_result["database"].toString();m_state=m_result.toVariantMap();m_preview.clear();}
         if(m_result.contains("workspace"))m_workspace=m_result["workspace"].toObject().toVariantMap();
-        finish(true,m_operation=="preview"?tr("Revisa cantidades, pendientes y colisiones antes de importar."):m_operation=="export"||m_result.contains("output")?tr("Archivo exportado sin reemplazar originales."):m_operation=="forms.submit"?m_result["submission"].toObject()["message"].toString():m_operation.startsWith("forms.")||m_operation.startsWith("labels.")?tr("Formularios y etiquetas actualizados localmente."):tr("Inventario actualizado. Los registros pendientes se excluyen del análisis."));
+        finish(true,m_operation=="preview"?tr("Revisa cantidades, pendientes y colisiones antes de importar."):m_operation=="export"||m_result.contains("output")?tr("Archivo exportado sin reemplazar originales."):m_operation=="forms.submit"||m_operation=="forms.amend"?m_result["submission"].toObject()["message"].toString():m_operation.startsWith("forms.")||m_operation.startsWith("labels.")?tr("Formularios y etiquetas actualizados localmente."):tr("Inventario actualizado. Los registros pendientes se excluyen del análisis."));
     });
     m_timer.setSingleShot(true);connect(&m_timer,&QTimer::timeout,this,[this]{cancel();m_message=tr("La unidad tarda en responder. Se solicitó cancelar; espera a que se cierre la operación.");emit changed();});
 #ifdef Q_OS_WIN
@@ -53,6 +54,15 @@ void InventoryController::executeForm(const QString &action,const QVariantMap &v
     }
     request({{"op",action},{"values",parameters}});
 }
+QVariantMap InventoryController::builtInTemplate(const QString &slug) const{
+    for(const auto &entry:QDir(":/resources/form-templates").entryInfoList({"*.json"},QDir::Files)){
+        QFile file(entry.filePath());if(!file.open(QIODevice::ReadOnly))continue;
+        const auto schema=QJsonDocument::fromJson(file.readAll()).object();
+        if(!slug.isEmpty()&&schema["slug"].toString()==slug)return schema.toVariantMap();
+    }
+    return {};
+}
+void InventoryController::openOutput() const{const auto path=m_result["output"].toString();if(path.endsWith(".pdf",Qt::CaseInsensitive)&&QFile::exists(path))QDesktopServices::openUrl(QUrl::fromLocalFile(path));}
 bool InventoryController::request(QJsonObject value){
     if(m_busy||m_process.state()!=QProcess::NotRunning)return false;
     if(!value.contains("database"))value["database"]=m_database;
