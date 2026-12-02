@@ -5,7 +5,13 @@ SQLite del inventario. El esquema es aditivo y la captura utiliza su controlador
 asíncrono, con una transacción que incluye el nuevo material. No agrega servicios
 HTTP al arranque. Véase docs/INVENTORY_FORMS.md.
 
-Referencia actual: 0.5.4 en Windows. Se conservan a continuación los incrementos
+El explorador consulta por un puente propio de sólo lectura, independiente del ingreso.
+Laboratorio conserva lo ingresado y guarda el estado vigente en tablas aditivas. Las
+fotogrametrías y RTI se copian con huella SHA-256 a una carpeta junto al `.ahinv`; la base
+guarda sus datos y rutas relativas. Véanse docs/INVENTORY_EXPLORER.md, INVENTORY_LAB.md
+e INVENTORY_CAPTURES.md.
+
+Versión actual: 0.7.1 en Windows. Se conservan a continuación los incrementos
 históricos y el diseño de evolución; README.md resume el alcance actual.
 
 ## Incremento 0.3.0

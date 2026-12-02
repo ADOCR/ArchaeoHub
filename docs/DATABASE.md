@@ -111,3 +111,9 @@ envase/fuente/colección/data/raw_data/revision), materials(registro/campo/canti
 y audit(acción/fecha/before/after). Foreign keys activas por conexión y transacciones
 por importación completa. No migra ni cambia el esquema1 del Store del Hub.
 El primer incremento audita ingresos; edición auditada de importaciones es futura.
+
+Tablas aditivas posteriores, con `user_version` 1: `form_templates`, `form_responses`,
+`form_attachments`, `form_events`, `inventory_labels` y `container_locations`
+(formularios y etiquetas); `lab_events`, `lab_lines`, `lab_records`, `lab_containers` y
+`lab_links` (Laboratorio); `capture_sets`, `capture_files`, `capture_events` y
+`capture_folder` (fotogrametría y RTI, cuyos archivos están fuera de la base).

@@ -49,9 +49,9 @@ o con varias lecturas juntas. Si llega otra lectura antes de responder, se muest
 - `modules/inventory/inventory_explorer.py`: `explore.browse`, `search`, `locate`,
   `record`, `thumbnails` y `photo`, por el mismo protocolo stdin/stdout.
 
-No hay tablas ni columnas nuevas y `user_version` sigue en 1: la 0.7.1 abre los mismos
-archivos. Se añaden, si faltan, cuatro índices (`explorer_*`) y, en un inventario que
-nunca abrió formularios, las tablas y etiquetas aditivas ya existentes. La jerarquía se
+El explorador no tiene tablas propias y `user_version` sigue en 1. Se añaden, si faltan,
+cuatro índices (`explorer_*`) y las tablas y etiquetas aditivas de formularios, Laboratorio
+y capturas. La jerarquía se
 lee una vez y los adjuntos se consultan por página; no hay una consulta por fila.
 
 Páginas: 60 registros y 100 envases, todas accesibles. Fotos: se comprueba SHA-256, se
@@ -63,7 +63,7 @@ cerrar (máximo 300 MB), hasta 80 megapíxeles. Una foto dañada no impide ver l
 - HEIC/HEIF de teléfonos se muestra con su orientación, mediante pillow-heif (el mismo
   del Catálogo). El wheel incluye libheif, libde265 y x265, con licencias propias: véase
   THIRD_PARTY.md y `engine/licenses/pillow-heif`. El adjunto original no se convierte.
-- Los adjuntos se cargan con las fichas existentes; aquí no se añaden.
+- Los adjuntos se cargan con las fichas existentes. Desde la ficha sólo se agregan capturas.
 - El módulo de fotografías del Espacio arqueológico es otra base y no se enlaza aquí.
 - Movimientos, descartes y préstamos: [INVENTORY_LAB.md](INVENTORY_LAB.md).
 - Fotogrametría y RTI: [INVENTORY_CAPTURES.md](INVENTORY_CAPTURES.md).

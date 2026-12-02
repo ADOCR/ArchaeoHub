@@ -96,7 +96,8 @@ más cercano que ya la tenga o, si no hay, en el exterior (la caja).
 
 Se leen archivos seleccionados y se escribe el inventario elegido. No se
 sustituyen originales ni exportaciones existentes. **Respaldar inventario** usa
-SQLite Backup: incluye fichas, adjuntos, etiquetas, ubicaciones y registros.
+SQLite Backup: incluye fichas, adjuntos, etiquetas, ubicaciones y registros. **No incluye
+los archivos de fotogrametría y RTI:** copia también la carpeta `<inventario> - capturas`.
 Para restaurar, carga la copia `.ahinv`. Guarda otro respaldo en otra unidad y
 comprueba que abre. La base no está cifrada: usa permisos/cifrado del sistema.
 

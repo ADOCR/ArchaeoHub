@@ -3,7 +3,8 @@
 El módulo `workbench::archaeology::MediaService` utiliza el almacén SQLite del
 proyecto; no inicia motores de reconocimiento al construirse. Las transcripciones
 manuales, los vínculos con originales y la gestión de capturas funcionan con
-archivos locales. No se requiere una cuenta.
+archivos locales. No se requiere una cuenta. Las capturas de un material del inventario
+son independientes: véase [INVENTORY_CAPTURES.md](INVENTORY_CAPTURES.md).
 
 ## Originales y fragmentos
 
