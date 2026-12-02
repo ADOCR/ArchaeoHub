@@ -73,7 +73,7 @@ endif()
 
 qt_add_executable(ArchaeoHub app/main.cpp app/UiChaos.cpp ui/Hub.cpp ui/ToolFilter.h ui/SymbolProvider.cpp ui/archaeology/ArchaeologyController.cpp
     modules/catalog/CatalogController.cpp modules/coordinates/CoordinateController.cpp
-    modules/transcription/TranscriptionController.cpp modules/documents/DocumentController.cpp modules/documents/DocumentLibraryController.cpp modules/documents/PdfController.cpp modules/inventory/InventoryController.cpp resources.qrc)
+    modules/transcription/TranscriptionController.cpp modules/documents/DocumentController.cpp modules/documents/DocumentLibraryController.cpp modules/documents/PdfController.cpp modules/inventory/InventoryController.cpp modules/inventory/InventoryExplorer.cpp resources.qrc)
 if(WIN32)
     enable_language(RC)
     configure_file(resources/windows.rc.in ${CMAKE_CURRENT_BINARY_DIR}/workbench.rc @ONLY)
@@ -174,7 +174,7 @@ if(BUILD_TESTING)
     endif()
     if(WORKBENCH_BUILD_APP AND WORKBENCH_BUILD_INTEGRATION_TESTS)
     qt_add_executable(native_controller_tests tests/native_controller_tests.cpp ui/Hub.cpp resources.qrc
-        modules/catalog/CatalogController.cpp modules/coordinates/CoordinateController.cpp modules/transcription/TranscriptionController.cpp modules/documents/DocumentController.cpp modules/documents/DocumentLibraryController.cpp modules/documents/PdfController.cpp modules/inventory/InventoryController.cpp)
+        modules/catalog/CatalogController.cpp modules/coordinates/CoordinateController.cpp modules/transcription/TranscriptionController.cpp modules/documents/DocumentController.cpp modules/documents/DocumentLibraryController.cpp modules/documents/PdfController.cpp modules/inventory/InventoryController.cpp modules/inventory/InventoryExplorer.cpp)
     target_link_libraries(native_controller_tests PRIVATE WorkbenchServices WorkbenchCoordinateDomain Qt6::Test Qt6::Network)
     if(MSVC)
         target_compile_options(native_controller_tests PRIVATE /utf-8)

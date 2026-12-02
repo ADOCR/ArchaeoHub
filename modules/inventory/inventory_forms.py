@@ -53,6 +53,8 @@ def initialize(con):
     )
     for statement in statements:
         con.execute(statement)
+    from inventory_lab import initialize as initialize_lab
+    initialize_lab(con)
     con.execute('INSERT OR IGNORE INTO metadata VALUES(?,?)', ('inventory_uuid', encode(str(uuid.uuid4()))))
 
 
@@ -284,7 +286,10 @@ def record_info(con, rid):
     row = con.execute('SELECT raw_data,source_id FROM records WHERE id=?', (rid,)).fetchone()
     if not row:
         raise ValueError('No se encuentra el registro.')
-    info = {'id': rid, 'location': record_location(con, rid), 'imported': row[1] is not None, 'raw': json.loads(row[0])}
+    from inventory_lab import state, STATUS, WITHDRAWN
+    current, status, _ = state(con, rid)
+    info = {'id': rid, 'location': record_location(con, rid), 'imported': row[1] is not None, 'raw': {**json.loads(row[0]), **current},
+            'status': STATUS[status], 'withdrawn': status in WITHDRAWN}
     response = con.execute('SELECT id,form_id FROM form_responses WHERE record_id=?', (rid,)).fetchone()
     if response:
         info['form'] = response[1]; info['response'] = describe_response(con, response[0])

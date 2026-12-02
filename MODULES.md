@@ -3,7 +3,9 @@
 Inventario añade `forms.*` y `labels.*` al motor separado: plantillas versionadas,
 respuestas vinculadas a materiales, adjuntos SQLite y etiquetas locales. El puente
 C++ publica resultados y progreso; QML captura sin ejecutar lógica de dominio.
-Véase [Formularios y QR](docs/INVENTORY_FORMS.md).
+Véase [Formularios y QR](docs/INVENTORY_FORMS.md). Las consultas `explore.*`, de sólo
+lectura, usan un puente propio: [Localizar y explorar](docs/INVENTORY_EXPLORER.md). El trabajo de
+laboratorio está en [Laboratorio](docs/INVENTORY_LAB.md).
 
 Manifiestos schema 1, adaptadores de proceso y workspaces compilados implementados
 en 0.3.0. No hay ABI publicada de plugins binarios. Los contratos genéricos de jobs

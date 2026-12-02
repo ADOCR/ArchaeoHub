@@ -25,6 +25,8 @@ ColumnLayout {
     }
     function openCollection(slug){chooserDialog.close();formsDialog.open();formsView.openTemplate(slug)}
     function openChooser(){chooserDialog.open()}
+    function openExplorer(code){formsDialog.open();formsView.showExplorer(code||"")}
+    function showRecord(id,row){detailDialog.record=id;detailDialog.info=({});detail.text=JSON.stringify(row,null,2);detailDialog.open();inventory.executeForm("forms.record",{record:id})}
     function openForms(){formsDialog.open();inventory.executeForm("forms.open",{})}
     RowLayout { Layout.fillWidth: true
         Symbol { name: "tools"; tint: Theme.accent }
@@ -37,6 +39,7 @@ ColumnLayout {
             ActionButton { text: qsTr("Importar tabla…"); enabled: inventory.opened&&!inventory.busy; onClicked: sourceFile.open() }
             ActionButton { text: qsTr("Ingresar material…"); variant: "primary"; enabled: inventory.opened&&!inventory.busy; onClicked: page.openChooser() }
             ActionButton { text: qsTr("Exportar…"); enabled: inventory.opened&&!inventory.busy; onClicked: exportFile.open() }
+            ActionButton { text: qsTr("Localizar y explorar…"); symbol: "search"; enabled: inventory.opened; onClicked: page.openExplorer("") }
             ActionButton { text: qsTr("Formularios y QR…"); enabled: inventory.opened&&!inventory.busy; onClicked: page.openForms() }
             ActionButton { text: qsTr("Cancelar"); visible: inventory.busy; onClicked: inventory.cancel() }
         }
@@ -61,7 +64,7 @@ ColumnLayout {
                 Label { text: qsTr("Op. %1 · Pozo %2 · Nivel %3 · Caja %4 / Bolsa %5 / Bolsita %6").arg(modelData.operacion||"—").arg(modelData.pozo||"—").arg(modelData.nivel_std||"—").arg(modelData.caja||"—").arg(modelData.bolsa_grande||"—").arg(modelData.bolsita||"—"); textFormat: Text.PlainText; color: Theme.body; font.pixelSize: Theme.caption; Layout.fillWidth: true; elide: Text.ElideRight }
                 Label { text: modelData.cantidad_estado||""; textFormat: Text.PlainText; color: Theme.muted; font.pixelSize: Theme.caption; Layout.fillWidth: true; elide: Text.ElideRight }
             }
-            onClicked: { detailDialog.record=modelData.registro; detailDialog.info=({}); detail.text=JSON.stringify(modelData,null,2); detailDialog.open(); inventory.executeForm("forms.record",{record:modelData.registro}) }
+            onClicked: page.showRecord(modelData.registro,modelData)
         }
         Label { anchors.centerIn: parent; visible: parent.count===0; text: inventory.opened?qsTr("Todavía no hay registros que mostrar."):qsTr("Tus materiales, su contexto y su recorrido, en un mismo inventario."); color: Theme.muted; width: parent.width-32; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter }
     }
@@ -84,7 +87,7 @@ ColumnLayout {
     FileDialog { id: sourceFile; title: qsTr("Revisar fuente normalizada"); nameFilters: [qsTr("Tablas normalizadas (*.json *.xlsx *.csv)")]; onAccepted: inventory.reviewImport(selectedFile) }
     FileDialog { id: exportFile; title: qsTr("Exportar sin reemplazar archivos"); fileMode: FileDialog.SaveFile; nameFilters: [qsTr("Excel (*.xlsx)"),qsTr("CSV (*.csv)")]; defaultSuffix: selectedNameFilter.index===0?"xlsx":"csv"; onAccepted: inventory.exportFile(selectedFile) }
     Dialog { id: formsDialog; title: qsTr("Formularios y etiquetas del inventario"); modal: true; anchors.centerIn: Overlay.overlay; width: Math.min(1160,page.width); height: Math.min(780,page.height); standardButtons: Dialog.Close
-        contentItem: InventoryForms { id: formsView }
+        contentItem: InventoryForms { id: formsView; onRecordRequested: (record,row) => page.showRecord(record,row) }
     }
     Dialog { id: chooserDialog; objectName: "inventoryChooser"; title: qsTr("¿Qué vas a ingresar?"); modal: true; anchors.centerIn: Overlay.overlay; width: Math.min(700,page.width); height: Math.min(implicitHeight,page.height); standardButtons: Dialog.Cancel
         contentItem: ScrollView { id: chooserScroll; clip: true; contentWidth: availableWidth
@@ -132,7 +135,8 @@ ColumnLayout {
         contentItem: ColumnLayout { spacing: 8
             Label { text: detailDialog.info.location?qsTr("Ubicación física: %1").arg(detailDialog.info.location):qsTr("Sin ubicación física registrada"); color: Theme.body; textFormat: Text.PlainText; wrapMode: Text.Wrap; Layout.fillWidth: true }
             Label { visible: !!detailDialog.info.imported; text: qsTr("Este registro viene de una tabla importada; no se corrige aquí para conservar su procedencia."); color: Theme.muted; wrapMode: Text.Wrap; Layout.fillWidth: true }
-            ActionButton { visible: !detailDialog.info.imported; text: qsTr("Corregir…"); variant: "primary"; enabled: !inventory.busy&&detailDialog.info.id===detailDialog.record; onClicked: page.correct(detailDialog.info) }
+            Label { visible: !!detailDialog.info.withdrawn; text: qsTr("Situación: %1").arg(detailDialog.info.status||""); color: Theme.warning; wrapMode: Text.Wrap; Layout.fillWidth: true }
+            ActionButton { visible: !detailDialog.info.imported&&!detailDialog.info.withdrawn; text: qsTr("Corregir…"); variant: "primary"; enabled: !inventory.busy&&detailDialog.info.id===detailDialog.record; onClicked: page.correct(detailDialog.info) }
             ScrollView { Layout.fillWidth: true; Layout.fillHeight: true; TextArea { id: detail; readOnly: true; textFormat: TextEdit.PlainText; wrapMode: TextEdit.Wrap; color: Theme.body; font.pixelSize: Theme.caption } }
         }
     }

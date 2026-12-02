@@ -29,16 +29,15 @@ Materiales y envases reciben UUID persistentes. El QR contiene:
 personales, coordenadas ni cantidades. El UUID del inventario evita confusiones
 entre archivos de proyectos diferentes.
 
-En **Envases y QR**, selecciona la caja o bolsa, registra depósito/estante/posición
+En **Etiquetas y códigos QR**, selecciona la caja o bolsa, registra depósito/estante/posición
 y exporta PNG, SVG o una hoja HTML imprimible autocontenida. Puedes exportar todas
 las etiquetas de la página actual para imprimirlas. La ubicación se hereda del
 envase más cercano: una bolsita sin ubicación propia usa la de su bolsa o caja.
 Consultar una caja incluye los materiales de sus descendientes.
 
-Pega el código o usa un lector USB configurado como teclado en **Localizar**.
-El lector debe transmitir el texto y Enter. No hay cámara ni seguimiento de
-escaneos. Un teléfono puede leer el texto; esta versión no publica un sitio web
-ni registra un protocolo que abra el Hub. Se consulta con el inventario abierto.
+La lectura y la consulta se hacen en **Localizar y explorar**: ver
+[INVENTORY_EXPLORER.md](INVENTORY_EXPLORER.md). Movimientos y descartes:
+[INVENTORY_LAB.md](INVENTORY_LAB.md).
 
 Los colores conservan módulos oscuros, fondo claro, contraste mínimo 4,5:1 y
 margen de cuatro módulos. Comprueba una etiqueta impresa antes de producir un
@@ -49,7 +48,7 @@ Cambiar el estante no exige reimprimir: se actualiza la ubicación en la base.
 
 ### Etiquetas según el MNCR
 
-**Envases y QR → Imprimir según el MNCR** genera PDF carta a 300 ppp con Arial
+**Etiquetas y códigos QR → Imprimir según el MNCR** genera PDF carta a 300 ppp con Arial
 (`modules/inventory/inventory_labels.py`). Manual MNCR 2016:
 
 - **Cajas** (p. 55 y 61, Figura 20): encabezado Arial 14 negrita, cuerpo Arial 11;
@@ -103,8 +102,8 @@ comprueba que abre. La base no está cifrada: usa permisos/cifrado del sistema.
 
 Límites: 100 plantillas, 64 campos/plantilla, 100 opciones/lista, 64 KiB de valores
 por respuesta, 100.000 respuestas, 25 respuestas/página, 100 etiquetas/página,
-200 etiquetas/hoja, 10 MiB/adjunto, 8 adjuntos y 20 MiB/respuesta. El contenido de
-un envase muestra hasta 100 materiales e indica si hay más. Hay cancelación.
+200 etiquetas/hoja, 10 MiB/adjunto, 8 adjuntos y 20 MiB/respuesta. Hay
+cancelación. El contenido completo de un envase se pagina en el explorador.
 
 No hay enlaces públicos, SMTP, webhooks, redirecciones HTTP ni analítica: requieren
 un servicio y una política de exposición distintos del modo local. Tampoco pagos,
