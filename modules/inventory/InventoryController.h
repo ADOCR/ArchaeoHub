@@ -42,6 +42,9 @@ public:
     // Plantilla incluida en el programa con ese identificador; vacía si no existe.
     Q_INVOKABLE QVariantMap builtInTemplate(const QString &slug) const;
     Q_INVOKABLE void openOutput() const;
+    // Archivo o carpeta de una captura, relativo a la carpeta del inventario.
+    Q_INVOKABLE bool openCapture(const QString &relative) const;
+    QString captureFile(const QString &relative) const;
     bool request(QJsonObject value);
     QJsonObject lastResult() const{return m_result;}
 signals:

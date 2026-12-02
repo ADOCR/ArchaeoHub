@@ -55,6 +55,8 @@ def initialize(con):
         con.execute(statement)
     from inventory_lab import initialize as initialize_lab
     initialize_lab(con)
+    from inventory_captures import initialize as initialize_captures
+    initialize_captures(con)
     con.execute('INSERT OR IGNORE INTO metadata VALUES(?,?)', ('inventory_uuid', encode(str(uuid.uuid4()))))
 
 

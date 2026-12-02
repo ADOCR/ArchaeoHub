@@ -5,7 +5,8 @@ respuestas vinculadas a materiales, adjuntos SQLite y etiquetas locales. El puen
 C++ publica resultados y progreso; QML captura sin ejecutar lógica de dominio.
 Véase [Formularios y QR](docs/INVENTORY_FORMS.md). Las consultas `explore.*`, de sólo
 lectura, usan un puente propio: [Localizar y explorar](docs/INVENTORY_EXPLORER.md). El trabajo de
-laboratorio está en [Laboratorio](docs/INVENTORY_LAB.md).
+laboratorio (`lab.*`) está en [Laboratorio](docs/INVENTORY_LAB.md) y las fotogrametrías y
+RTI (`captures.*`) en [Capturas](docs/INVENTORY_CAPTURES.md).
 
 Manifiestos schema 1, adaptadores de proceso y workspaces compilados implementados
 en 0.3.0. No hay ABI publicada de plugins binarios. Los contratos genéricos de jobs

@@ -13,7 +13,8 @@ from PIL import Image
 
 TABLES = ('metadata', 'sources', 'contexts', 'containers', 'records', 'materials', 'audit', 'form_templates',
           'form_responses', 'form_attachments', 'inventory_labels', 'container_locations', 'form_events',
-          'lab_events', 'lab_lines', 'lab_records', 'lab_containers', 'lab_links')
+          'lab_events', 'lab_lines', 'lab_records', 'lab_containers', 'lab_links',
+          'capture_sets', 'capture_files', 'capture_events', 'capture_folder')
 
 
 class ExplorerContracts(unittest.TestCase):

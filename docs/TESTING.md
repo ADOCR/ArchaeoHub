@@ -1,5 +1,16 @@
 # Pruebas y alcance
 
+## 0.7.1, 2/12/2026
+
+191 pruebas Python aprobadas y 1 omitida, y 16 de 16 en `native_controller_tests`, en
+Windows x64. `verify_inventory_forms.py` completó 28 operaciones, 2 QR y 9 pantallas con
+el motor empaquetado. GitHub Actions ejecuta `source-python`, `core` y `archaeology-app`
+en Windows y Ubuntu según corresponda. Detalle y límites:
+[ENTREGA_0.7.1.md](ENTREGA_0.7.1.md). Las secciones siguientes son históricas.
+
+No definas `QT_QPA_PLATFORM=offscreen` al ejecutar `native_controller_tests`: el motor de
+transcripción hereda la variable y su paquete sólo incluye el complemento `windows`.
+
 ## Preparación pública, 17/10/2026
 
 En una carpeta limpia de Windows x64 se ejecutaron 82 pruebas Python (incluidas

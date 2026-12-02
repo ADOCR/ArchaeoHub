@@ -48,8 +48,8 @@ No se confirmó su aprobación ni su vigencia. El Hub no sustituye permisos ni a
 
 `modules/inventory/inventory_lab.py` (operaciones `lab.*`) y `ui/pages/InventoryLab.qml`.
 Tablas nuevas: `lab_events`, `lab_lines`, `lab_records`, `lab_containers` y `lab_links`. No se
-añaden columnas y `user_version` sigue en 1. **ArchaeoHub 0.7.1 abre el archivo pero no
-conoce estas tablas:** corregir allí un registro movido puede devolverlo a su envase de
+añaden columnas y `user_version` sigue en 1. **Una compilación anterior a Laboratorio
+abre el archivo pero no conoce estas tablas:** corregir allí un registro movido puede devolverlo a su envase de
 ingreso y sus hojas MNCR incluirían lo descartado. Usa esta versión o una posterior.
 
 ## Pruebas

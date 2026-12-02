@@ -43,6 +43,8 @@ un modelo para satisfacer una selección que no existe. Referencia del protocolo
   desde la entrada multimedia. El FFmpeg incluido ya rechazó el HLS remoto del
   ensayo antes de este cambio: se trata de refuerzo, no de una fuga demostrada.
   El PCM se valida antes de copiarlo a muestras y conserva su límite de memoria.
+- Capturas del inventario: se rechazan enlaces, las rutas guardadas no salen de su carpeta y
+  sólo se abren formatos de consulta; nunca ejecutables ni scripts guardados junto al modelo.
 - No se reemplazan archivos existentes silenciosamente; se usan staging,
   transacciones o publicación exclusiva según el módulo. Una selección inválida
   conserva los resultados anteriores cuando el flujo lo permite.

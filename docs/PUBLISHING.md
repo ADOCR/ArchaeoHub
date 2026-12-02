@@ -38,6 +38,12 @@ automáticamente sólo porque las fuentes sean MIT. Una vez resuelta esa revisi�
 usa una release revisada, notas con plataforma realmente probada, SHA-256 y avisos
 exactos. No hay workflow que publique instaladores o acepte licencias por el usuario.
 
+## Rama de inicio
+
+La rama predeterminada es `release/0.7.1`. Las ramas de trabajo parten de ella y vuelven a
+ella con las comprobaciones en verde. `main` conserva el historial anterior y no es el punto
+de partida.
+
 ## Cambios posteriores
 
 Trabaja sobre este repositorio limpio. La copia privada original conserva auditorías

@@ -24,7 +24,8 @@ SEARCH_FIELDS = ('registro', 'numero_especimen', 'numero_especimen_lab', 'numero
                  'comentarios_laboratorio')
 FILTERS = ('operacion', 'pozo', 'nivel_std')
 TABLES = {'form_templates', 'form_responses', 'form_attachments', 'inventory_labels', 'container_locations', 'form_events',
-          'lab_events', 'lab_lines', 'lab_records', 'lab_containers', 'lab_links'}
+          'lab_events', 'lab_lines', 'lab_records', 'lab_containers', 'lab_links',
+          'capture_sets', 'capture_files', 'capture_events', 'capture_folder'}
 INDEXES = {
     'explorer_records_container': 'records(container_id)',
     'explorer_containers_parent': 'containers(parent_id)',
@@ -35,6 +36,8 @@ UNLABELED = '''SELECT EXISTS(SELECT 1 FROM records r WHERE NOT EXISTS(SELECT 1 F
  OR EXISTS(SELECT 1 FROM containers c WHERE NOT EXISTS(SELECT 1 FROM inventory_labels l WHERE l.kind='container' AND l.target=CAST(c.id AS TEXT)))'''
 PHOTO_SQL = '''EXISTS(SELECT 1 FROM form_responses q JOIN form_attachments a ON a.response_id=q.id
  WHERE q.record_id=r.id AND instr(q.values_json,a.id)>0 AND is_photo(substr(a.content,1,16),a.name))'''
+
+CAPTURE_SQL = "EXISTS(SELECT 1 FROM capture_sets s WHERE s.record_id=r.id AND s.voided='')"
 
 
 class Notice(ValueError):
@@ -273,7 +276,7 @@ def pending(collection, row, item):
     return missing
 
 
-def summarize(places, label, rid, container, collection, row, links):
+def summarize(places, label, rid, container, collection, row, links, captures=None):
     responses = links['responses']; level, note = granularity(collection, row)
     weight = response_value(responses, 'weight_g') if blank(row.get('peso_g')) else row['peso_g']
     item = {'id': rid, 'label': label, 'collection': collection, 'collectionName': COLLECTION_NAMES.get(collection, collection),
@@ -283,6 +286,7 @@ def summarize(places, label, rid, container, collection, row, links):
             'material': response_value(responses, 'material_notes'), 'quantity': row.get('cantidad_original'),
             'quantityState': row.get('cantidad_estado'), 'categories': categories(row), 'weight': weight,
             'notes': row.get('comentarios_laboratorio'), 'photoCount': len(links['photos']), 'documentCount': len(links['documents']),
+            'captures': {'photogrammetry': 0, 'rti': 0, **(captures or {})},
             'photo': next((p['id'] for p in links['photos'] if not p['missing']), '')}
     item['pending'] = pending(collection, row, item)
     return item
@@ -320,6 +324,13 @@ def list_records(con, places, values, scope, request):
         raise ValueError('Filtro de fotografías no reconocido.')
     if photos:
         where.append(('' if photos == 'with' else 'NOT ') + PHOTO_SQL)
+    captured = text_of(values, 'captures', 'Filtro de capturas')
+    if captured not in ('', 'photogrammetry', 'rti', 'without'):
+        raise ValueError('Filtro de capturas no reconocido.')
+    if captured == 'without':
+        where.append('NOT ' + CAPTURE_SQL)
+    elif captured:
+        where.append(CAPTURE_SQL[:-1] + ' AND s.method=?)'); args.append(captured)
     for key in FILTERS:
         value = text_of(values, key, 'Filtro', 256)
         if value:
@@ -342,7 +353,9 @@ def list_records(con, places, values, scope, request):
     rows = con.execute('SELECT r.id,r.container_id,r.collection,r.data FROM records r' + condition + ' ORDER BY r.rowid LIMIT ? OFFSET ?', [*args, PAGE, page * PAGE]).fetchall()
     ids = [r[0] for r in rows]; links = linked(con, ids); labels = labels_of(con, 'record', ids)
     cancelled(request)
-    return {'rows': [summarize(places, labels.get(i, ''), i, c, k, json.loads(d), links[i]) for i, c, k, d in rows],
+    from inventory_captures import counts_of
+    captures = counts_of(con, ids)
+    return {'rows': [summarize(places, labels.get(i, ''), i, c, k, json.loads(d), links[i], captures.get(i)) for i, c, k, d in rows],
             'total': total, 'page': page, 'pages': pages, 'pageSize': PAGE, 'collections': named(counts)}
 
 
@@ -405,7 +418,7 @@ def browse(con, places, values, request):
 
 def search(con, places, values, request):
     words = fold(text_of(values, 'query', 'Búsqueda')).split(); loose = values.get('loose') is True; matching = []
-    if words and not loose and not any(values.get(k) for k in ('collection', 'photos', *FILTERS)):
+    if words and not loose and not any(values.get(k) for k in ('collection', 'photos', 'captures', *FILTERS)):
         # Un envase coincide por su código o ubicación propia; no por la caja que lo contiene.
         for row in places.rows.values():
             own = fold(container_title(row) + ' ' + row['location'])
@@ -424,7 +437,7 @@ def shown_value(value):
     return json.dumps(value, ensure_ascii=False) if isinstance(value, (dict, list)) else str(value)
 
 
-def detail(con, places, values):
+def detail(con, places, values, database):
     """Ficha completa de consulta, con las etiquetas de campo de la versión con que se guardó."""
     from inventory_forms import limited, payload, edits
     rid = limited(values.get('record'), 'Registro', 256, True)
@@ -433,7 +446,9 @@ def detail(con, places, values):
         raise ValueError('No se encuentra el registro.')
     container, collection, data, source, revision = found; row = json.loads(data)
     links = linked(con, [rid])[rid]; label = labels_of(con, 'record', [rid]).get(rid, '')
-    item = summarize(places, label, rid, container, collection, row, links)
+    from inventory_captures import counts_of, of_record
+    item = summarize(places, label, rid, container, collection, row, links, counts_of(con, [rid]).get(rid))
+    item['captureSets'] = of_record(con, database, rid)
     forms = [{'id': r['id'], 'form': r['form'], 'title': r['title'], 'revision': r['revision'], 'at': r['at'], 'edits': edits(con, r['id']),
               'fields': [{'label': f['label'], 'value': shown_value(r['values'][f['id']])} for f in r['fields'] if f['type'] != 'file' and f['id'] in r['values']]}
              for r in links['responses']]
@@ -456,7 +471,7 @@ def open_record(con, places, rid, request):
     row = con.execute('SELECT container_id,rowid FROM records WHERE id=?', (rid,)).fetchone()
     if not row:
         raise ValueError('No se encuentra el material vinculado.')
-    item = detail(con, places, {'record': rid})
+    item = detail(con, places, {'record': rid}, request['database'])
     if row[0] is None:
         position = con.execute('SELECT COUNT(*) FROM records WHERE container_id IS NULL AND rowid<?', (row[1],)).fetchone()[0]
         view = search(con, places, {'loose': True, 'page': position // PAGE}, request)
@@ -502,10 +517,14 @@ def render(con, identifier, size, folder, request):
     import warnings
     from PIL import Image, ImageOps
     from inventory_worker import cancelled
-    row = current_attachment(con, identifier); name, sha, content = row[:3]
+    if identifier.startswith('capture:'):
+        from inventory_captures import cover_content
+        name, sha, content, at = cover_content(con, request['database'], identifier[8:]); field = 'Captura'
+    else:
+        row = current_attachment(con, identifier); name, sha, content = row[:3]; at = row[4]
+        field = next((f['label'] for f in json.loads(row[5])['fields'] if f['id'] == row[6]), row[6])
     target = folder / f'{sha}-{size}.jpg'
-    info = {'id': identifier, 'name': name, 'sha256': sha, 'bytes': len(content), 'at': row[4], 'file': target.name,
-            'field': next((f['label'] for f in json.loads(row[5])['fields'] if f['id'] == row[6]), row[6])}
+    info = {'id': identifier, 'name': name, 'sha256': sha, 'bytes': len(content), 'at': at, 'file': target.name, 'field': field}
     temp = None
     try:
         if content[4:8] == b'ftyp':
@@ -610,7 +629,7 @@ def dispatch(request):
         elif op == 'explore.locate':
             result = locate(con, places, values, request)
         elif op == 'explore.record':
-            result = {'view': 'record', 'record': detail(con, places, values)}
+            result = {'view': 'record', 'record': detail(con, places, values, request['database'])}
         else:
             raise ValueError('Operación de consulta no compatible.')
         if values.get('facets') is True:

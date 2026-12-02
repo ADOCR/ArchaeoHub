@@ -202,6 +202,9 @@ configurar el proyecto, las capas y sus formularios; consulta
 
 ## Fotogrametría y RTI
 
+Esta sección corresponde al Espacio arqueológico. Para guardar modelos y RTI en la ficha de
+un material del inventario, véase [INVENTORY_CAPTURES.md](INVENTORY_CAPTURES.md).
+
 Crea una ficha **Fotogrametría / RTI**. Selecciona método, entradas, escala/unidad,
 software y versión. Registra parámetros, etapas y controles de calidad. Adjunta
 los modelos, imágenes o informes como medios/entregables relacionados.

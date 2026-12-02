@@ -1,4 +1,9 @@
-# Inventario de materiales — primer incremento 0.4
+# Inventario de materiales
+
+Este documento describe el modelo de datos, la importación y la exportación. El uso diario
+está en [formularios y etiquetas](INVENTORY_FORMS.md),
+[localizar y explorar](INVENTORY_EXPLORER.md), [Laboratorio](INVENTORY_LAB.md) y
+[fotogrametría y RTI](INVENTORY_CAPTURES.md).
 
 Módulo nativo QML/C++ con dominio Python privado SQLite/openpyxl. Se carga al usarlo,
 sin otro Python instalado y sin importar código de los scripts históricos. Su base
@@ -47,11 +52,12 @@ conservan como texto. No contar un total de bolsitas repetido en varias filas.
 UI: Nuevo/Cargar inventario, revisar/importar tabla, ingreso fragmentario por
 contexto/caja/bolsa/bolsita, búsqueda, filtro de excluidos, paginación de 100 filas,
 detalle completo, export CSV/XLSX. Los pendientes importados se inspeccionan y
-exportan: su corrección auditada dentro de la UI es trabajo posterior, no un
-botón ficticio. Tampoco hay borrado, traslados de almacén o etiquetas QR aún.
+exportan; un registro importado se corrige en su fuente. Los registros ingresados en el
+Hub se corrigen con historial. No hay borrado: los traslados y descartes se registran
+en Laboratorio.
 
 Excel: Resumen, Análisis por operación/pozo/nivel, Inventario completo, Pendientes,
-Procedencia, Proyecto y requisitos MNCR. CSV conserva todos los campos; valores
+Procedencia, Proyecto, formularios MNCR y, si hay datos, Laboratorio y Capturas. CSV conserva todos los campos; valores
 complejos se serializan como JSON. Texto con prefijos de fórmula se neutraliza;
 números permanecen numéricos. No sustituye archivos existentes. Cancelación antes
 de commit/publicación conserva datos; no se certifica recuperación ante cortes de

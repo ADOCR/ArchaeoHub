@@ -48,6 +48,17 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(done.size(),4,15000);QVERIFY2(done.last().first().toBool(),qPrintable(controller.message()));QVERIFY(controller.formResult()["qrPreview"].toString().startsWith("data:image/png;base64,"));
         controller.executeForm("labels.resolve",{{"payload",label["payload"]}});QTRY_COMPARE_WITH_TIMEOUT(done.size(),5,15000);QVERIFY(done.last().first().toBool());QCOMPARE(controller.formResult()["selection"].toMap()["id"],label["id"]);QCOMPARE(tasks.activeCount(),0);
     }
+    void inventoryCapturesOnlyResolveInsideTheirFolder(){
+        QTemporaryDir root;Store store(root.path());TaskManager tasks(store);inventory::InventoryController controller(tasks,root.path());QSignalSpy done(&controller,&inventory::InventoryController::completed);
+        QDir(root.path()).mkpath("inv/QA - capturas/uno");const QDir base(QDir(root.path()).filePath("inv"));
+        controller.create(QUrl::fromLocalFile(base.filePath("QA.ahinv")),{{"project","Sintético"},{"site","QA"}});QTRY_COMPARE_WITH_TIMEOUT(done.size(),1,15000);QVERIFY(done.last()[0].toBool());
+        const auto write=[&](const QString &name){QFile file(base.filePath(name));QVERIFY(file.open(QIODevice::WriteOnly));file.write("x");};
+        write("QA - capturas/uno/programa.exe");write("QA - capturas/uno/pieza.obj");write("secreto.pdf");
+        QVERIFY(controller.captureFile("QA - capturas/uno/pieza.obj").endsWith("/uno/pieza.obj"));
+        for(const auto &bad:{"QA - capturas/../secreto.pdf","../inv/secreto.pdf","secreto.pdf","QA - capturas/uno/no.obj",""})QVERIFY2(controller.captureFile(bad).isEmpty(),bad);
+        QVERIFY(controller.captureFile(base.filePath("QA - capturas/uno/pieza.obj")).isEmpty());
+        QVERIFY(!controller.openCapture("QA - capturas/uno/programa.exe"));
+    }
     void inventoryExplorerReadsWithoutBlockingEntry(){
         QTemporaryDir root;Store store(root.path());TaskManager tasks(store);inventory::InventoryController controller(tasks,root.path());QSignalSpy done(&controller,&inventory::InventoryController::completed);
         const auto database=QDir(root.path()).filePath("Coleccion.ahinv");controller.create(QUrl::fromLocalFile(database),{{"project","Prueba"},{"site","QA"}});

@@ -1,6 +1,6 @@
 # Compilar ArchaeoHub
 
-## Entrega 0.7.0 para Windows 11 x64
+## Entrega 0.7.1 para Windows 11 x64
 
 El ejecutable `ArchaeoHub.exe` mantiene los módulos anteriores. El nuevo
 `ArchaeoWorkspace.exe` usa Qt Widgets y abre desde **Espacio arqueológico**.
@@ -37,8 +37,8 @@ preparado por `stage_coordinate_engine.py`. GDAL incluye sus recursos de datos
 y las DLL necesarias en su propia carpeta para no mezclarlas con Qt.
 
 ```powershell
-./tools/deploy_windows.ps1 -QtRoot $env:QT_ROOT -PythonExe $pythonBuild -StagingDirectory dist/ArchaeoHub-0.7.0 -GdalBinDirectory $gdalBin -GdalDataDirectory $gdalData
-./tools/build_inno.ps1 -PayloadDirectory dist/ArchaeoHub-0.7.0 -CompilerPath $iscc
+./tools/deploy_windows.ps1 -QtRoot $env:QT_ROOT -PythonExe $pythonBuild -StagingDirectory dist/ArchaeoHub-0.7.1 -GdalBinDirectory $gdalBin -GdalDataDirectory $gdalData
+./tools/build_inno.ps1 -PayloadDirectory dist/ArchaeoHub-0.7.1 -CompilerPath $iscc
 ```
 
 La segunda orden requiere `ISCC.exe` de Inno Setup. El `.iss` prepara una
@@ -47,14 +47,14 @@ instalación por usuario con accesos directos y desinstalador. Usa la carpeta
 Como alternativa de compilación conserva el instalador NSIS del proyecto:
 
 ```powershell
-& $pythonBuild tools/build_installer.py --payload dist/ArchaeoHub-0.7.0 --nsis $makensis --icon resources/app.ico --output dist/ArchaeoHub-0.7.0-Setup-x64.exe
+& $pythonBuild tools/build_installer.py --payload dist/ArchaeoHub-0.7.1 --nsis $makensis --icon resources/app.ico --output dist/ArchaeoHub-0.7.1-Setup-x64.exe
 ```
 
 Para distribuir la misma carpeta como paquete portable con verificación CRC y
 SHA-256, ejecuta:
 
 ```powershell
-& $pythonBuild tools/build_portable.py --payload dist/ArchaeoHub-0.7.0 --output dist/ArchaeoHub-0.7.0-Portable-x64.zip
+& $pythonBuild tools/build_portable.py --payload dist/ArchaeoHub-0.7.1 --output dist/ArchaeoHub-0.7.1-Portable-x64.zip
 ```
 
 Si ISCC no está disponible, el instalador alternativo de esta versión usa el
@@ -63,7 +63,7 @@ El resultado instala por usuario y agrega accesos directos y un desinstalador.
 La aplicación incluida es la misma compilación Release de C++ y Qt.
 
 ```powershell
-& $pythonBuild tools/build_portable_setup.py --zip dist/ArchaeoHub-0.7.0-Portable-x64.zip --output dist/ArchaeoHub-0.7.0-Setup-x64.exe
+& $pythonBuild tools/build_portable_setup.py --zip dist/ArchaeoHub-0.7.1-Portable-x64.zip --output dist/ArchaeoHub-0.7.1-Setup-x64.exe
 ```
 
 Para ejecutar las pruebas del preset, añade el `bin` del SDK Qt al `PATH` de
@@ -75,7 +75,7 @@ Los informes detallados QtTest quedan en `build/*-results.txt`. Las pruebas
 gráficas de paquete usan `ArchaeoWorkspace.exe --smoke-test --report informe.json`.
 Añade `--check-gis` para comprobar los componentes SIG desplegados y
 `--check-xlsx` con un libro sintético cuya única fila tenga la columna `pozo`
-con el identificador `0007`. Consulta el [informe de entrega](docs/ENTREGA_0.7.0.md)
+con el identificador `0007`. Consulta el [informe de entrega](docs/ENTREGA_0.7.1.md)
 para conocer qué verificaciones se ejecutaron.
 
 ## Referencia de construcción anterior
@@ -179,8 +179,8 @@ comodidad para el build Windows completo; para Core usa los comandos CMake anter
 Con PowerShell 7, Qt SDK, Python de desarrollo y motores ya preparados:
 
 ```powershell
-./tools/deploy_windows.ps1 -QtRoot <Qt-SDK> -PythonExe <Python-desarrollo> -StagingDirectory dist/ArchaeoHub-0.6.0
-python tools/build_installer.py --payload dist/ArchaeoHub-0.6.0 --nsis <makensis.exe> --icon resources/app.ico --output dist/ArchaeoHub-0.6.0-Setup-x64.exe
+./tools/deploy_windows.ps1 -QtRoot <Qt-SDK> -PythonExe <Python-desarrollo> -StagingDirectory dist/ArchaeoHub-0.7.1
+python tools/build_installer.py --payload dist/ArchaeoHub-0.7.1 --nsis <makensis.exe> --icon resources/app.ico --output dist/ArchaeoHub-0.7.1-Setup-x64.exe
 ```
 
 Usa staging nuevo y verifica los módulos con un PATH mínimo antes de empaquetar.
