@@ -374,7 +374,8 @@ def export(request):
         metadata={k:json.loads(v) for k,v in con.execute('SELECT key,value FROM metadata')}
         sources=list(con.execute('SELECT path,sha256,imported_at FROM sources'))
         from inventory_lab import export_sheets,not_delivered,stale_weights
-        laboratory=export_sheets(con);withdrawn=not_delivered(con)
+        from inventory_captures import export_sheets as capture_sheets
+        laboratory=export_sheets(con)+capture_sheets(con,request['database']);withdrawn=not_delivered(con)
         stale=stale_weights(con)-set(withdrawn)
     if not rows:raise ValueError('No hay registros para exportar.')
     headers=list(dict.fromkeys(k for row in rows for k in row));stats=statistics(rows)
@@ -440,6 +441,10 @@ def dispatch(request):
         except sqlite3.OperationalError as exc:
             cancelled(request)
             raise ValueError('No se pudo consultar el inventario. Revisa que el archivo esté disponible y sin bloquear.') from exc
+    if str(request.get('op','')).startswith('captures.'):
+        from inventory_captures import dispatch as dispatch_captures
+        try:return dispatch_captures(request)
+        except OSError as exc:raise ValueError('No se pudo leer o copiar un archivo. Revisa que esté disponible y que haya permiso en la carpeta del inventario.') from exc
     if str(request.get('op','')).startswith('lab.'):
         cancelled(request)
         from inventory_lab import dispatch as dispatch_lab

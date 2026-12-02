@@ -3,6 +3,7 @@
 #include <QDesktopServices>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonDocument>
 #include <QProcessEnvironment>
 #include <QImage>
@@ -30,7 +31,7 @@ InventoryController::InventoryController(TaskManager &tasks,const QString &profi
         if(m_operation=="preview")m_preview=m_result.toVariantMap();
         else if(m_result.contains("database")){if(m_database!=m_result["database"].toString())m_workspace.clear();m_database=m_result["database"].toString();m_state=m_result.toVariantMap();m_preview.clear();}
         if(m_result.contains("workspace"))m_workspace=m_result["workspace"].toObject().toVariantMap();
-        finish(true,m_operation=="preview"?tr("Revisa cantidades, pendientes y colisiones antes de importar."):m_operation=="export"||m_result.contains("output")?tr("Archivo exportado sin reemplazar originales."):m_operation=="forms.submit"||m_operation=="forms.amend"?m_result["submission"].toObject()["message"].toString():m_operation=="lab.open"||m_operation=="lab.candidates"?QString():m_operation.startsWith("lab.")?tr("Guardado en la bitácora de laboratorio."):m_operation.startsWith("forms.")||m_operation.startsWith("labels.")?tr("Formularios y etiquetas actualizados localmente."):tr("Inventario actualizado. Los registros pendientes se excluyen del análisis."));
+        finish(true,m_operation=="preview"?tr("Revisa cantidades, pendientes y colisiones antes de importar."):m_operation=="export"||m_result.contains("output")?tr("Archivo exportado sin reemplazar originales."):m_operation=="forms.submit"||m_operation=="forms.amend"?m_result["submission"].toObject()["message"].toString():m_operation=="lab.open"||m_operation=="lab.candidates"?QString():m_operation=="captures.verify"?tr("Comprobación terminada. El resultado está en la captura."):m_operation.startsWith("captures.")?tr("Captura guardada. Los archivos originales siguen en su sitio."):m_operation.startsWith("lab.")?tr("Guardado en la bitácora de laboratorio."):m_operation.startsWith("forms.")||m_operation.startsWith("labels.")?tr("Formularios y etiquetas actualizados localmente."):tr("Inventario actualizado. Los registros pendientes se excluyen del análisis."));
     });
     m_timer.setSingleShot(true);connect(&m_timer,&QTimer::timeout,this,[this]{cancel();m_message=tr("La unidad tarda en responder. Se solicitó cancelar; espera a que se cierre la operación.");emit changed();});
 #ifdef Q_OS_WIN
@@ -46,7 +47,7 @@ void InventoryController::add(const QVariantMap &record){if(opened())request({{"
 void InventoryController::search(const QString &query,bool pendingOnly,int page){if(opened())request({{"op","list"},{"query",query},{"pendingOnly",pendingOnly},{"page",page}});}
 void InventoryController::exportFile(const QUrl &file){if(file.isLocalFile()&&opened())request({{"op","export"},{"output",file.toLocalFile()}});}
 void InventoryController::executeForm(const QString &action,const QVariantMap &values){
-    if(!opened()||(!action.startsWith("forms.")&&!action.startsWith("labels.")&&!action.startsWith("lab.")))return;
+    if(!opened()||(!action.startsWith("forms.")&&!action.startsWith("labels.")&&!action.startsWith("lab.")&&!action.startsWith("captures.")))return;
     auto parameters=QJsonObject::fromVariantMap(values);
     for(const auto &key:{"source","output"})if(parameters.contains(key)){
         const QUrl url(parameters[key].toString());
@@ -61,6 +62,24 @@ QVariantMap InventoryController::builtInTemplate(const QString &slug) const{
         if(!slug.isEmpty()&&schema["slug"].toString()==slug)return schema.toVariantMap();
     }
     return {};
+}
+QString InventoryController::captureFile(const QString &relative) const{
+    // Sólo rutas reales dentro de la carpeta del inventario; nada que salga de ella por «..» o un enlace.
+    if(m_database.isEmpty()||relative.isEmpty()||QDir::isAbsolutePath(relative)||!relative.contains('/'))return {};
+    const QDir base(QFileInfo(m_database).absolutePath());
+    const auto root=QFileInfo(base.filePath(relative.section('/',0,0))).canonicalFilePath();
+    const auto path=QFileInfo(base.filePath(relative)).canonicalFilePath();
+    const auto owner=QFileInfo(base.path()).canonicalFilePath();
+    if(root.isEmpty()||path.isEmpty()||owner.isEmpty()||QFileInfo(root).path()!=owner||!path.startsWith(root+'/'))return {};
+    return path;
+}
+bool InventoryController::openCapture(const QString &relative) const{
+    const auto path=captureFile(relative);if(path.isEmpty())return false;
+    const QFileInfo info(path);
+    if(info.isDir())return QDesktopServices::openUrl(QUrl::fromLocalFile(path));
+    // Un archivo guardado puede ser de cualquier clase: sólo se abren formatos de consulta, nunca programas.
+    static const QStringList allowed{"obj","ply","glb","gltf","stl","3mf","fbx","dae","usdz","x3d","wrl","las","laz","e57","ptm","rti","relight","pdf","jpg","jpeg","png","webp","bmp","gif","tif","tiff","heic","heif","dng","nef","cr2","cr3","arw","raf","orf","rw2"};
+    return info.isFile()&&allowed.contains(info.suffix().toLower())&&QDesktopServices::openUrl(QUrl::fromLocalFile(path));
 }
 void InventoryController::openOutput() const{const auto path=m_result["output"].toString();if(path.endsWith(".pdf",Qt::CaseInsensitive)&&QFile::exists(path))QDesktopServices::openUrl(QUrl::fromLocalFile(path));}
 bool InventoryController::request(QJsonObject value){
@@ -84,7 +103,10 @@ void InventoryController::receive(){
     if(m_buffer.size()>32*1024*1024){m_process.kill();finish(false,tr("La respuesta supera el límite. Divide la fuente en lotes más pequeños."));return;}
     while(m_buffer.contains('\n')){const auto end=m_buffer.indexOf('\n');const auto line=m_buffer.left(end);m_buffer.remove(0,end+1);QJsonParseError error;const auto value=QJsonDocument::fromJson(line,&error).object();
         if(error.error!=QJsonParseError::NoError){m_process.kill();finish(false,tr("El motor devolvió una respuesta no compatible."));return;}
-        if(value["type"]=="progress"){m_message=value["message"].toString();m_tasks.externalProgress(m_task,value["progress"].toDouble());emit changed();}else m_reply=value;
+        if(value["type"]=="progress"){
+            // Copiar o comprobar modelos grandes tarda; mientras avance no se cancela.
+            if(m_operation.startsWith("captures.")&&!m_cancelled)m_timer.start(180000);
+            m_message=value["message"].toString();m_tasks.externalProgress(m_task,value["progress"].toDouble());emit changed();}else m_reply=value;
     }
 }
 void InventoryController::finish(bool ok,const QString &message){if(!m_busy)return;m_timer.stop();m_busy=false;m_error=!ok;m_message=message;const auto task=m_task;m_task.clear();if(!task.isEmpty())m_tasks.endExternal(task,ok?"succeeded":m_cancelled?"cancelled":"failed",ok?m_result["output"].toString():QString(),ok?QString():message);emit changed();emit completed(ok);}

@@ -66,6 +66,7 @@ cerrar (máximo 300 MB), hasta 80 megapíxeles. Una foto dañada no impide ver l
 - Los adjuntos se cargan con las fichas existentes; aquí no se añaden.
 - El módulo de fotografías del Espacio arqueológico es otra base y no se enlaza aquí.
 - Movimientos, descartes y préstamos: [INVENTORY_LAB.md](INVENTORY_LAB.md).
+- Fotogrametría y RTI: [INVENTORY_CAPTURES.md](INVENTORY_CAPTURES.md).
 - Futuro: auditoría de estantes por lectura y conservación. No se incluyen.
 
 ## Pruebas

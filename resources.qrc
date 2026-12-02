@@ -9,7 +9,7 @@
 <file>resources/form-templates/botanica-intake.json</file>
 <file>resources/form-templates/carbon-intake.json</file>
 <file>modules/transcription/tool.json</file><file>modules/catalog/tool.json</file><file>modules/coordinates/tool.json</file>
-<file>modules/documents/tool.json</file><file>modules/inventory/tool.json</file><file>ui/pages/InventoryPage.qml</file><file>ui/pages/InventoryExplorer.qml</file><file>ui/pages/InventoryLab.qml</file><file>ui/pages/InventoryForms.qml</file>
+<file>modules/documents/tool.json</file><file>modules/inventory/tool.json</file><file>ui/pages/InventoryPage.qml</file><file>ui/pages/InventoryExplorer.qml</file><file>ui/pages/InventoryLab.qml</file><file>ui/pages/InventoryCaptures.qml</file><file>ui/pages/InventoryForms.qml</file>
 <file>ui/Main.qml</file><file>ui/themes/qmldir</file><file>ui/themes/Theme.qml</file><file>ui/pages/ArchaeologyPage.qml</file>
 <file>ui/style/ArchaeoHubStyle/qmldir</file><file>ui/style/ArchaeoHubStyle/Dialog.qml</file><file>ui/style/ArchaeoHubStyle/Popup.qml</file>
 <file>ui/components/Symbol.qml</file><file>ui/components/ActionButton.qml</file><file>ui/components/IconButton.qml</file>

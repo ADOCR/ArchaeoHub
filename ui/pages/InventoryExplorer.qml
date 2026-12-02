@@ -100,7 +100,7 @@ ColumnLayout {
     }
     function receive(action, result) {
         let options=waiting
-        if(action==="record"){record=result.record;wantThumbs(record.photos.map(p=>p.id),true);return}
+        if(action==="record"){record=result.record;wantThumbs(covers(record).concat(record.photos.map(p=>p.id)),true);return}
         if(options.back!==undefined)history=options.back
         else if(options.push&&view.view){let copy=history.slice(-49);copy.push(snapshot());history=copy}
         let values=Object.assign({},options.values);delete values.text;delete values.facets
@@ -117,7 +117,7 @@ ColumnLayout {
         else if(!options.keep)record=null
         if(options.push||options.back!==undefined)gallery=records.rows.length>0&&records.rows.every(r=>r.collection==="artefactos")&&records.rows.some(r=>r.photoCount>0)
         wantThumbs(records.rows.filter(r=>r.photo).map(r=>r.photo))
-        if(record&&record.photos)wantThumbs(record.photos.map(p=>p.id),true)
+        if(record&&record.photos)wantThumbs(covers(record).concat(record.photos.map(p=>p.id)),true)
         let target=options.open||(options.select==="first"&&records.rows.length?records.rows[0].id:options.select==="last"&&records.rows.length?records.rows[records.rows.length-1].id:"")
         grid.currentIndex=records.rows.findIndex(r=>r.id===(result.record?result.record.id:target))
         Qt.callLater(function(){
@@ -128,6 +128,8 @@ ColumnLayout {
         if(target)Qt.callLater(()=>root.openRecord(target))
         if(options.scan)focusScan()
     }
+    function covers(item) { return ((item.captureSets||{}).sets||[]).filter(s=>s.cover).map(s=>"capture:"+s.cover) }
+    function captureText(counts) { return counts?[counts.photogrammetry?qsTr("3D"):"",counts.rti?qsTr("RTI"):""].filter(t=>t).join(" · "):"" }
     function wantThumbs(ids, first) {
         let missing=ids.filter(id=>thumbs[id]===undefined&&thumbQueue.indexOf(id)<0)
         thumbQueue=first?missing.concat(thumbQueue):thumbQueue.concat(missing)
@@ -174,7 +176,7 @@ ColumnLayout {
     Connections { target: inventory
         // Tras corregir o ingresar en otra parte, la consulta se actualiza sin perder el lugar.
         function onCompleted(ok) {
-            if(!ok||["add","import","forms.submit","forms.amend","forms.updateRecord","labels.location","lab.move","lab.split","lab.discard","lab.resolve","lab.situation","lab.recount","lab.reclassify","lab.revert","lab.link","lab.unlink"].indexOf(inventory.operation)<0)return
+            if(!ok||["add","import","forms.submit","forms.amend","forms.updateRecord","labels.location","lab.move","lab.split","lab.discard","lab.resolve","lab.situation","lab.recount","lab.reclassify","lab.revert","lab.link","lab.unlink","captures.save","captures.cover","captures.retire"].indexOf(inventory.operation)<0)return
             root.stale=true;root.facets={operacion:[],pozo:[],nivel_std:[]}
             if(root.visible)root.refresh()
         }
@@ -216,6 +218,7 @@ ColumnLayout {
         }
         Choice { key: "collection"; ids: root.collectionIds; model: root.collectionNames; width: 190; Accessible.name: qsTr("Filtrar por colección") }
         Choice { key: "photos"; ids: ["","with","without"]; model: [qsTr("Con o sin fotos"),qsTr("Con fotografías"),qsTr("Sin fotografías")]; Accessible.name: qsTr("Filtrar por fotografías") }
+        Choice { key: "captures"; ids: ["","photogrammetry","rti","without"]; model: [qsTr("Con o sin 3D/RTI"),qsTr("Con fotogrametría"),qsTr("Con RTI"),qsTr("Sin 3D ni RTI")]; Accessible.name: qsTr("Filtrar por fotogrametría o RTI") }
         Choice { key: "operacion"; ids: [""].concat(root.facets.operacion); model: [qsTr("Operación: todas")].concat(root.facets.operacion.map(v=>qsTr("Operación %1").arg(v))); Accessible.name: qsTr("Filtrar por operación") }
         Choice { key: "pozo"; ids: [""].concat(root.facets.pozo); model: [qsTr("Pozo: todos")].concat(root.facets.pozo.map(v=>qsTr("Pozo %1").arg(v))); Accessible.name: qsTr("Filtrar por pozo") }
         Choice { key: "nivel_std"; ids: [""].concat(root.facets.nivel_std); model: [qsTr("Nivel: todos")].concat(root.facets.nivel_std.map(v=>qsTr("Nivel %1").arg(v))); Accessible.name: qsTr("Filtrar por nivel") }
@@ -305,7 +308,7 @@ ColumnLayout {
                             ColumnLayout { Layout.fillWidth: true; Layout.fillHeight: true; spacing: 1
                                 RowLayout { Layout.fillWidth: true
                                     Label { text: row.modelData.title; textFormat: Text.PlainText; color: Theme.ink; font.weight: Font.DemiBold; elide: Text.ElideRight; Layout.fillWidth: true }
-                                    Caption { visible: !root.gallery; Layout.fillWidth: false; text: row.modelData.photoCount>0?qsTr("%1 fotos").arg(row.modelData.photoCount):"" }
+                                    Caption { visible: !root.gallery; Layout.fillWidth: false; text: [root.captureText(row.modelData.captures),row.modelData.photoCount>0?qsTr("%1 fotos").arg(row.modelData.photoCount):""].filter(t=>t).join(" · ") }
                                 }
                                 Caption { wrapMode: Text.NoWrap; elide: Text.ElideRight
                                     text: row.modelData.collection==="fragmentaria"?(row.modelData.categories.length?root.categoryText(row.modelData.categories):qsTr("Desglose sin registrar"))+" · "+qsTr("Peso: %1").arg(root.weightText(row.modelData.weight)):[row.modelData.collectionName,row.modelData.material,row.modelData.classification].filter(root.known).join(" · ") }
@@ -351,6 +354,7 @@ ColumnLayout {
                             }
                         }
                         Caption { visible: sheet.item.photos.length===0; text: qsTr("Sin fotografías adjuntas a esta ficha.") }
+                        InventoryCaptures { record: root.record; thumbs: root.thumbs; Layout.fillWidth: true }
                         Label { visible: sheet.item.pending.length>0; text: qsTr("Documentación pendiente: %1").arg(sheet.item.pending.join(", ")); textFormat: Text.PlainText; color: Theme.warning; wrapMode: Text.Wrap; Layout.fillWidth: true; font.pixelSize: Theme.caption }
                         Label { visible: !!root.record&&sheet.item.pending.length===0; text: qsTr("Datos principales completos"); color: Theme.success; font.pixelSize: Theme.caption }
                         Fact { name: qsTr("Procedencia"); value: [sheet.item.provenance,sheet.item.depth].filter(root.known).join(" · ")||qsTr("Sin registrar") }

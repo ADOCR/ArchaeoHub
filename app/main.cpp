@@ -132,7 +132,7 @@ int main(int argc,char **argv){
     parser.addOption({"document-library","Open the document library workspace during UI verification"});
     parser.addOption({"inventory-entry","Show the material entry form during isolated UI verification"});
     parser.addOption({"inventory-correct","Correct an existing record during isolated UI verification","record"});parser.addOption({"inventory-correct-save","Save the opened correction during isolated UI verification"});
-    parser.addOption({"inventory-explore","Locate this text during isolated UI verification","text"});parser.addOption({"inventory-explore-flow","Navigate, filter, correct and return during isolated UI verification"});parser.addOption({"inventory-lab","Open laboratory on the located item during isolated UI verification","action"});parser.addOption({"inventory-explore-photo","Open the first photo of the located material during isolated UI verification"});
+    parser.addOption({"inventory-explore","Locate this text during isolated UI verification","text"});parser.addOption({"inventory-explore-flow","Navigate, filter, correct and return during isolated UI verification"});parser.addOption({"inventory-lab","Open laboratory on the located item during isolated UI verification","action"});parser.addOption({"inventory-capture","Open the capture editor of the located material during isolated UI verification","method"});parser.addOption({"inventory-explore-photo","Open the first photo of the located material during isolated UI verification"});
     parser.addOption({"inventory-label-dialog","Show the MNCR label dialog during isolated UI verification","style"});
     parser.addOption({"inventory-chooser","Show the collection chooser during isolated UI verification"});parser.addOption({"inventory-collection","Open a built-in intake form during isolated UI verification","slug"});
     parser.addOption({"inventory-forms","Show inventory form templates during isolated UI verification"});
@@ -456,6 +456,9 @@ int main(int argc,char **argv){
                         if(wanted.contains(":save"))QMetaObject::invokeMethod(lab,"apply");});});
                     QTimer::singleShot(11000,&app,[&,wanted]{const auto index=wanted.endsWith(":log")?1:wanted.endsWith(":balance")?2:0;if(auto tabs=window->findChild<QObject*>("labViews"))tabs->setProperty("currentIndex",index);});
                 }
+                if(parser.isSet("inventory-capture"))QTimer::singleShot(6500,&app,[&]{if(auto view=window->findChild<QObject*>("inventoryCaptures")){const auto wanted=parser.value("inventory-capture");if(wanted!="view"){QMetaObject::invokeMethod(view,"create",Q_ARG(QVariant,QVariant(wanted.section('=',0,0))));
+                        if(wanted.contains('='))if(auto editor=window->findChild<QObject*>("captureEditor")){editor->setProperty("folder",wanted.section('=',1));QMetaObject::invokeMethod(editor,"save");}}
+                    else if(auto panel=window->findChild<QObject*>("inventoryInspector"))if(auto flick=panel->property("contentItem").value<QObject*>())flick->setProperty("contentY",view->property("y"));}});
                 if(parser.isSet("inventory-explore-photo"))QTimer::singleShot(5500,&app,[&]{if(auto view=window->findChild<QObject*>("inventoryExplorer"))QMetaObject::invokeMethod(view,"showPhoto",Q_ARG(QVariant,QVariant(0)));});
             });
         }
