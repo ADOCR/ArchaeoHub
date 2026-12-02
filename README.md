@@ -31,7 +31,10 @@ independientes dentro de una misma interfaz y mantiene el procesamiento local.
   operaciones, copias conservadas, historial, respaldos y consentimiento de bajo riesgo.
 - **Inventario:** trazabilidad, cantidades, importaciones conservadas y tablas
   CSV/XLSX; formularios editables, adjuntos, etiquetas QR y ubicación de cajas y
-  bolsas. No se certifica conformidad con una plantilla digital oficial del MNCR.
+  bolsas. Exporta una hoja por colección con las columnas de los Anexos 3-8 del
+  manual del MNCR (fragmentarias, artefactuales, restos óseos, fauna, botánica,
+  carbón), llenadas sólo donde el Hub tiene el dato sin ambigüedad; no certifica
+  conformidad de recepción, que corresponde al MNCR (ver `docs/INVENTORY.md`).
 
 Incluye proyectos con estructura de carpetas, favoritos, actividad, registro de
 volúmenes, temas claro/oscuro/sistema y opciones de accesibilidad. Los motores se
