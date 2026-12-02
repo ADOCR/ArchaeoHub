@@ -60,16 +60,45 @@ vacía: no se identifica como exportación terminada.
 
 ## MNCR
 
-Manual aportado: Manual de normas y procedimientos para el tratamiento y manejo de
-las colecciones arqueológicas con contexto, MNCR2016, pp.55–58,65, anexos3–8.
-Seis formularios separados: fragmentarias, artefactos, restos humanos, fauna,
-botánica, carbón. Fragmentaria marca presencia X por naturaleza, no estos conteos.
-Orgánicos especializados no se agrupan automáticamente en Otros de fragmentaria.
-El formato digital debe conservar las columnas oficiales; fechas DD/MM/YYYY.
+Manual: *Manual de normas y procedimientos para el tratamiento y el manejo de las
+colecciones arqueológicas con contexto* (MNCR, marzo 2016, ISBN 978-9977-972-37-4),
+pp.55–58 y Anexos 2–8. Seis formularios separados (Etapa III.A, p.56): fragmentarias,
+artefactuales, restos óseos humanos, fauna vertebrada e invertebrada, muestras
+botánicas y muestras de carbón vegetal. El manual (p.55, norma 2) prohíbe agregar o
+quitar casillas de estos formularios porque alimentan las bases de datos del MNCR.
 
-El manual PDF no es el archivo Excel original. No se localizó una plantilla XLSX
-oficial verificable. Esta entrega prepara datos/procedencia y una lista de requisitos;
-NO genera una imitación de los formularios ni declara conformidad de recepción.
-Pendiente: adaptador por plantilla digital oficial, campos especializados, validación
-de obligatoriedad, pruebas de conservación de celdas/columnas y revisión del MNCR.
-No presentar la hoja `MNCR - requisitos` como formulario oficial listo para entregar.
+`export()` (`modules/inventory/inventory_worker.py`, `MNCR_FORMS`) genera una hoja
+por colección con las columnas de su Anexo correspondiente, transcritas del manual
+en el mismo orden: `Anexo 3→fragmentaria, 4→artefactos, 5→humanos, 6→fauna,
+7→botanica, 8→carbon`. Cada registro se clasifica por su campo `collection_type`
+(ya existente); un registro `pendiente` no aparece en ninguna hoja MNCR. Sólo se
+autocompletan los campos que el Hub registra sin ambigüedad: operación, pozo o
+trinchera, nivel, profundidad (como rango si desde y hasta difieren), caja, código
+de sitio (Clave), nombre del proyecto y observaciones de laboratorio. Las cantidades
+por material (Anexo 3: Cer./Lít./Ad./Mt./Vd./Lz./Otros; Anexo 4: Naturaleza) y los
+campos especializados (sexo, edad y partes anatómicas en humanos; clase y nombres
+en fauna; peso y radiometría en botánica/carbón; naturaleza y clasificación en
+artefactuales) quedan **vacíos a propósito**: las categorías propias del Hub
+(`CATEGORIES`) no corresponden una a una con las columnas oficiales -"Arcilla" no
+es "Adobe", "Material constructivo" no es necesariamente "Adobe" tampoco- y nadie
+los ha registrado todavía en el Hub. Vacío no es cero. Una hoja `MNCR -
+Correspondencia` conecta cada fila exportada con su registro del Hub, fuera de las
+hojas oficiales para no agregarles una columna.
+
+Las abreviaturas de la sección "Información contextual" (Coord., Sc., Pc., C.,
+Op., Subop., Sd., Pt., Pz., Cd., Tr., Est., M., B., Bas., Con., Fg., Hn., Cem.,
+RF., RC.) están definidas en el Anexo 2 del manual (Coordenadas, Sector, Parcela,
+Canal, Operación, Suboperación, Sondeo, Punteo, Pozo, Cuadro, Trinchera,
+Estructura, Montículo, Basamento, Basurero, Conchero, Fogón, Hornilla-horno,
+Cementerio, Rasgo Funerario, Rasgo Cultural); el Hub sólo tiene campo propio para
+Operación, Pozo, Trinchera, Nivel y Profundidad, así que el resto siempre queda
+vacío hasta que el Hub registre esos tipos de contexto por separado.
+
+Esto prepara datos con el formato de columnas verificado contra el manual; no
+genera una imitación visual de las hojas de cálculo originales del MNCR (bordes,
+combinación de celdas, tipo de letra) ni certifica conformidad de recepción: el
+MNCR revisa y valida cada entrega. Pendiente: capturar en el Hub los campos
+especializados de cada colección (hoy no hay formulario de "Formularios y QR" para
+artefactuales, restos óseos, fauna, botánica o carbón -sólo existe el de
+fragmentaria, ver `docs/MATERIAL_INTAKE_TEMPLATE.md`-, ni los tipos de contexto del
+Anexo 2 que faltan), validación de obligatoriedad y revisión por el MNCR.

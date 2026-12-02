@@ -22,6 +22,101 @@ CATEGORIES = {'q_arc':'Arcilla','q_arc_coc':'Arcilla cocida','q_cer':'Cerámica'
               'q_muestra':'Muestra','q_vidrio':'Vidrio'}
 COLLECTIONS = ['fragmentaria','artefactos','humanos','fauna','botanica','carbon','pendiente']
 SCHEMA = 1
+
+# Columnas de los seis formularios oficiales del MNCR (Manual de normas y
+# procedimientos para el tratamiento y el manejo de las colecciones
+# arqueológicas con contexto, MNCR 2016, Anexos 3-8), transcritas tal cual
+# del documento, en el mismo orden. El propio manual (p.55, norma 2) prohíbe
+# quitar o agregar casillas a estos formularios porque alimentan las bases de
+# datos del MNCR: estas listas no deben alterarse al modificar este archivo.
+#
+# Cada entrada es (columna, campo) donde "campo" indica de dónde sale el
+# valor cuando se puede llenar sin ambigüedad: un nombre de campo del Hub
+# (fila o metadata, ver mncr_value), o None cuando el Hub no tiene un dato
+# equivalente y la celda debe quedar vacía para completarse a mano en Excel.
+# Las columnas de conteo por material NO se llenan automáticamente: las
+# categorías propias del Hub (CATEGORIES) no corresponden una a una con las
+# columnas oficiales (p. ej. "Arcilla" y "Material constructivo" no son
+# "Adobe"); adivinar esa correspondencia podría desplazar cantidades a la
+# categoría oficial equivocada. Vacío no es cero (ver docs/INVENTORY.md).
+_CONTEXTUAL = [
+    ('Coord.',None),('Sc.',None),('Pc.',None),('C.',None),('Op.','operacion'),
+    ('Subop.',None),('Sd.',None),('Pt.',None),('Pz.','pozo'),
+    ('Cd.',None),('Tr.','trinchera'),('Est.',None),('M.',None),('B.',None),('Bas.',None),
+    ('Con.',None),('Fg.',None),('Hn.',None),('Cem.',None),('RF.',None),('RC.',None),
+    ('Dentro Art. #',None),('Otro',None),('Nv.','nivel_std'),('Prof.(cm)','profundidad'),
+    ('Observaciones','comentarios_laboratorio'),
+]
+MNCR_FORMS = {
+    'fragmentaria': {
+        'sheet':'MNCR Anexo 3 - Fragmentarias','fuente':'Anexo 3',
+        'columns':[('No. Caja','caja')]+[('Nombre (Monumento)',None),('Clave (Monumento)','site')]
+            +[('Año',None)]+_CONTEXTUAL
+            +[('Cer.',None),('Lít.',None),('Ad.',None),('Mt.',None),('Vd.',None),('Lz.',None),('Otros',None)]
+            +[('Nombre Proyecto','project'),('Excavación',None),('Inventario',None)]
+            +[('Investigador',None),('Registrador',None)],
+    },
+    'artefactos': {
+        'sheet':'MNCR Anexo 4 - Artefactuales','fuente':'Anexo 4',
+        'columns':[('No. Caja','caja'),('Nombre (Monumento)',None),('Clave (Monumento)','site'),('Año',None),('N° Art.',None)]
+            +_CONTEXTUAL
+            +[('Cer.',None),('Lit.',None),('Co.',None),('Fa.',None),('Au',None),('Cu',None),('Gn',None),('Md.',None),('Vi.',None),('Otro',None)]
+            +[('Descripción general',None),('Clasificación',None),('Nombre Proyecto','project'),('Excavación',None),('Inventario',None)]
+            +[('Investigador',None),('Registrador',None)],
+    },
+    'humanos': {
+        'sheet':'MNCR Anexo 5 - Rest.Óseos Hum.','fuente':'Anexo 5',
+        'columns':[('No. Caja','caja'),('Nombre (Monumento)',None),('Clave (Monumento)','site'),('Año',None),('N°. MH.',None)]
+            +_CONTEXTUAL
+            +[('N°. Ind.',None),('Sexo',None),('Edad',None),('Cráneo',None),('Dentales',None),
+              ('Extremidades superiores',None),('Extremidades inferiores',None),('Huesos torácicos',None),
+              ('Vértebras',None),('Cinturón pélvico',None),('Observaciones (partes anatómicas)',None)]
+            +[('Nombre Proyecto','project'),('Excavación',None),('Análisis',None),('Inventario',None)]
+            +[('Investigador',None),('Registrador',None),('Analista',None)],
+    },
+    'fauna': {
+        'sheet':'MNCR Anexo 6 - Fauna Vert.Inv.','fuente':'Anexo 6',
+        'columns':[('No. Caja','caja'),('Nombre (Monumento)',None),('Clave (Monumento)','site'),('Año',None),('N°. MF',None)]
+            +_CONTEXTUAL
+            +[('Cráneo',None),('Dentales',None),('Extremidades superiores',None),('Extremidades inferiores',None),
+              ('Huesos torácicos',None),('Vértebras',None),('Cinturón pélvico',None),('Otros (partes anatómicas)',None)]
+            +[('Pez',None),('Anfibio',None),('Reptil',None),('Ave',None),('Mamífero',None)]
+            +[('Concha',None),('Observaciones',None),('Científico',None),('Común',None)]
+            +[('Nombre Proyecto','project'),('Excavación',None),('Inventario',None)]
+            +[('Investigador',None),('Registrador',None),('Analista',None)],
+    },
+    'botanica': {
+        'sheet':'MNCR Anexo 7 - Muestras Botán.','fuente':'Anexo 7',
+        'columns':[('No. Caja','caja'),('Nombre (Monumento)',None),('Clave (Monumento)','site'),('Año',None),('N° MFl.',None)]
+            +_CONTEXTUAL
+            +[('Descripción general',None),('Peso (gr.)',None),('Científico',None),('Común',None)]
+            +[('Nombre Proyecto','project'),('Excavación',None),('Inventario',None)]
+            +[('Investigador',None),('Registrador',None),('Analista',None)],
+    },
+    'carbon': {
+        'sheet':'MNCR Anexo 8 - Carbón Vegetal','fuente':'Anexo 8',
+        'columns':[('No. Caja','caja'),('Nombre (Monumento)',None),('Clave (Monumento)','site'),('Año',None),
+                   ('N°. MC14 (Campo)',None),('N°. MC14 (Laboratorio)',None)]
+            +_CONTEXTUAL
+            +[('Descripción general',None),('Peso (gr.)',None),('Radiometría (Sí)',None),('Radiometría (No)',None),('Resultados',None)]
+            +[('Nombre Proyecto','project'),('Excavación',None),('Inventario',None)]
+            +[('Investigador',None),('Registrador',None)],
+    },
+}
+def mncr_value(field,row,metadata):
+    # Sólo los campos que el Hub captura sin ambigüedad llegan hasta aquí
+    # (ver MNCR_FORMS); el resto queda None y safe_cell lo deja vacío.
+    if field is None:return None
+    if field=='project':return metadata.get('project')
+    if field=='site':return metadata.get('site')
+    if field=='profundidad':
+        desde,hasta=row.get('prof_desde_cm'),row.get('prof_hasta_cm')
+        if desde is None and hasta is None:return None
+        if desde is not None and hasta is not None and desde!=hasta:return f'{desde}-{hasta}'
+        return desde if desde is not None else hasta
+    return row.get(field)
+def mncr_row(collection,row,metadata):
+    return [mncr_value(field,row,metadata) for _,field in MNCR_FORMS[collection]['columns']]
 MAX_ROWS = 100000
 
 def stamp(): return datetime.now(timezone.utc).isoformat()
@@ -278,14 +373,18 @@ def export(request):
             sheet('Pendientes',headers,[[r.get(k) for k in headers] for r in rows if not usable(r)])
             sheet('Procedencia',['Ruta','SHA256','Fecha de importación'],sources)
             sheet('Proyecto',['Campo','Valor'],list(metadata.items()))
-            sheet('MNCR - requisitos',['Colección','Formulario','Estado'],[
-                ['Fragmentaria','Anexo 3: presencia X, no conteo','Usar plantilla digital oficial; no alterar columnas.'],
-                ['Artefactos','Anexo 4: número, naturaleza, dimensiones, clasificación','Completar datos específicos.'],
-                ['Humanos','Anexo 5: MH, individuo, sexo, edad, anatomía','No mezclar con fragmentaria.'],
-                ['Fauna','Anexo 6: MF, anatomía, clase, nombres','No mezclar con fragmentaria.'],
-                ['Botánica','Anexo 7: MFL, descripción, peso en gramos, nombres','No mezclar con fragmentaria.'],
-                ['Carbón','Anexo 8: MC14 campo/laboratorio, peso y radiometría','No mezclar con fragmentaria.'],
-                ['Fuente','Manual MNCR 2016, pp.55–58 y anexos3–8','Preparación de datos; no certificación de recepción.']])
+            for collection,form in MNCR_FORMS.items():
+                matching=[r for r in rows if r.get('collection_type')==collection]
+                head=[c for c,_ in form['columns']]
+                sheet(form['sheet'],head,[mncr_row(collection,r,metadata) for r in matching])
+            correspondencia=[[r.get('registro'),r.get('collection_type')] for r in rows if r.get('collection_type') in MNCR_FORMS]
+            sheet('MNCR - Correspondencia',['Registro (Hub)','Colección'],correspondencia)
+            sheet('MNCR - Notas',['Aviso'],[
+                ['Columnas transcritas de Manual de normas y procedimientos para el tratamiento y el manejo de las colecciones arqueológicas con contexto, MNCR 2016, Anexos 3-8, en el mismo orden. El manual (p.55) prohíbe quitar o agregar columnas: no las alteres antes de entregar.'],
+                ['Sólo se completan automáticamente los campos que el Hub registra sin ambigüedad (operación, pozo/trinchera, nivel, profundidad, caja, proyecto, código de sitio, observaciones de laboratorio). Todo lo demás queda en blanco a propósito: vacío no es cero, y el Hub no inventa cantidades ni reclasifica materiales (ver docs/INVENTORY.md).'],
+                ['Las cantidades por material (Cer./Lít./Ad./Mt./Vd./Lz./Otros y la fila Naturaleza) no se completan solas: las categorías del Hub no corresponden una a una con las columnas oficiales del MNCR.'],
+                ['"MNCR - Correspondencia" conecta cada fila con su registro del Hub para revisarla; esa hoja no es parte del formulario oficial.'],
+                ['Esto prepara datos; no certifica conformidad ni recepción. El MNCR revisa y valida cada entrega.']])
             book.save(temp);book.close()
         cancelled(request);os.replace(temp,output);temp=None
     except Exception:

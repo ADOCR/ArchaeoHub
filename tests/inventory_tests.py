@@ -81,4 +81,63 @@ class InventoryTests(unittest.TestCase):
   with zipfile.ZipFile(p,'w') as archive:
    for i in range(4097):archive.writestr(str(i),'')
   with self.assertRaisesRegex(ValueError,'expandido'):self.request('preview',source=str(p))
+ def test_mncr_sheet_names_fit_excel_limit(self):
+  # Excel corta o advierte con nombres de más de 31 caracteres; ya pasó una vez aquí.
+  for form in w.MNCR_FORMS.values():self.assertLessEqual(len(form['sheet']),31,form['sheet'])
+ def test_mncr_columns_match_manual_anexos_3_a_8(self):
+  # Transcripción verificada del manual MNCR 2016 (pp.55-58, Anexos 3-8); el propio
+  # manual (p.55, norma 2) prohíbe quitar o agregar columnas a estos formularios.
+  contextual=['Coord.','Sc.','Pc.','C.','Op.','Subop.','Sd.','Pt.','Pz.','Cd.','Tr.','Est.','M.','B.','Bas.','Con.','Fg.','Hn.','Cem.','RF.','RC.','Dentro Art. #','Otro','Nv.','Prof.(cm)','Observaciones']
+  self.assertEqual([c for c,_ in w.MNCR_FORMS['fragmentaria']['columns']],
+   ['No. Caja','Nombre (Monumento)','Clave (Monumento)','Año']+contextual+['Cer.','Lít.','Ad.','Mt.','Vd.','Lz.','Otros','Nombre Proyecto','Excavación','Inventario','Investigador','Registrador'])
+  self.assertEqual([c for c,_ in w.MNCR_FORMS['artefactos']['columns']],
+   ['No. Caja','Nombre (Monumento)','Clave (Monumento)','Año','N° Art.']+contextual+['Cer.','Lit.','Co.','Fa.','Au','Cu','Gn','Md.','Vi.','Otro','Descripción general','Clasificación','Nombre Proyecto','Excavación','Inventario','Investigador','Registrador'])
+  self.assertEqual([c for c,_ in w.MNCR_FORMS['humanos']['columns']],
+   ['No. Caja','Nombre (Monumento)','Clave (Monumento)','Año','N°. MH.']+contextual+['N°. Ind.','Sexo','Edad','Cráneo','Dentales','Extremidades superiores','Extremidades inferiores','Huesos torácicos','Vértebras','Cinturón pélvico','Observaciones (partes anatómicas)','Nombre Proyecto','Excavación','Análisis','Inventario','Investigador','Registrador','Analista'])
+  self.assertEqual([c for c,_ in w.MNCR_FORMS['fauna']['columns']],
+   ['No. Caja','Nombre (Monumento)','Clave (Monumento)','Año','N°. MF']+contextual+['Cráneo','Dentales','Extremidades superiores','Extremidades inferiores','Huesos torácicos','Vértebras','Cinturón pélvico','Otros (partes anatómicas)','Pez','Anfibio','Reptil','Ave','Mamífero','Concha','Observaciones','Científico','Común','Nombre Proyecto','Excavación','Inventario','Investigador','Registrador','Analista'])
+  self.assertEqual([c for c,_ in w.MNCR_FORMS['botanica']['columns']],
+   ['No. Caja','Nombre (Monumento)','Clave (Monumento)','Año','N° MFl.']+contextual+['Descripción general','Peso (gr.)','Científico','Común','Nombre Proyecto','Excavación','Inventario','Investigador','Registrador','Analista'])
+  self.assertEqual([c for c,_ in w.MNCR_FORMS['carbon']['columns']],
+   ['No. Caja','Nombre (Monumento)','Clave (Monumento)','Año','N°. MC14 (Campo)','N°. MC14 (Laboratorio)']+contextual+['Descripción general','Peso (gr.)','Radiometría (Sí)','Radiometría (No)','Resultados','Nombre Proyecto','Excavación','Inventario','Investigador','Registrador'])
+ def test_mncr_export_routes_by_collection_and_fills_only_unambiguous_fields(self):
+  self.request('add',record={'operacion':'2','pozo':'P1','nivel_std':'1-2','prof_desde_cm':10,'prof_hasta_cm':20,
+   'caja':'C-01','comentarios_laboratorio':'Hallazgo cerca de muro','collection_type':'fragmentaria','q_cer':5})
+  self.request('add',record={'operacion':'3','trinchera':'T1','collection_type':'humanos'})
+  self.request('add',record={'operacion':'4','collection_type':'fauna'})
+  self.request('add',record={'operacion':'5','collection_type':'pendiente'})
+  out=self.root/'mncr.xlsx';self.request('export',output=str(out))
+  from openpyxl import load_workbook
+  book=load_workbook(out)
+  frag=book['MNCR Anexo 3 - Fragmentarias'];self.assertEqual(frag.max_row,2)
+  headers=[c.value for c in frag[1]];values=dict(zip(headers,[c.value for c in frag[2]]))
+  self.assertEqual(values['No. Caja'],'C-01');self.assertEqual(values['Clave (Monumento)'],'QA')
+  self.assertEqual(values['Op.'],'2');self.assertEqual(values['Pz.'],'P1');self.assertEqual(values['Nv.'],'1-2')
+  self.assertEqual(values['Prof.(cm)'],'10-20');self.assertEqual(values['Observaciones'],'Hallazgo cerca de muro')
+  self.assertEqual(values['Nombre Proyecto'],'Sintético')
+  # Las cantidades por material no se adivinan: aunque hay q_cer, "Cer." queda vacía.
+  self.assertIsNone(values['Cer.']);self.assertIsNone(values['Sc.']);self.assertIsNone(values['Tr.'])
+  # Un registro humano usa su propia hoja, y trinchera cae en Tr., no en Pz.
+  hum=book['MNCR Anexo 5 - Rest.Óseos Hum.'];self.assertEqual(hum.max_row,2)
+  humVals=dict(zip([c.value for c in hum[1]],[c.value for c in hum[2]]))
+  self.assertEqual(humVals['Op.'],'3');self.assertEqual(humVals['Tr.'],'T1');self.assertIsNone(humVals.get('Pz.'))
+  self.assertIsNone(humVals['Sexo']);self.assertIsNone(humVals['Edad'])
+  # La fauna no aparece en la hoja de humanos ni viceversa.
+  fauna=book['MNCR Anexo 6 - Fauna Vert.Inv.'];self.assertEqual(fauna.max_row,2)
+  # Un registro pendiente (sin clasificar) no aparece en ninguna hoja MNCR ni en la correspondencia.
+  # Las colecciones sin registros todavía quedan con sólo su encabezado, no con una fila vacía.
+  with_rows={'fragmentaria','humanos','fauna'}
+  for collection,form in w.MNCR_FORMS.items():self.assertEqual(book[form['sheet']].max_row,2 if collection in with_rows else 1)
+  correspondencia=book['MNCR - Correspondencia'];self.assertEqual(correspondencia.max_row,4)
+  colecciones=[row[1] for row in correspondencia.iter_rows(min_row=2,values_only=True)]
+  self.assertEqual(sorted(colecciones),['fauna','fragmentaria','humanos'])
+  book.close()
+ def test_mncr_sheets_neutralize_formulas(self):
+  self.request('add',record={'operacion':'=HOY()','collection_type':'humanos'})
+  out=self.root/'formula.xlsx';self.request('export',output=str(out))
+  from openpyxl import load_workbook
+  book=load_workbook(out,data_only=False)
+  ws=book['MNCR Anexo 5 - Rest.Óseos Hum.']
+  self.assertFalse(any(c.data_type=='f' for row in ws for c in row))
+  book.close()
 if __name__=='__main__':unittest.main()
