@@ -23,7 +23,8 @@ SEARCH_FIELDS = ('registro', 'numero_especimen', 'numero_especimen_lab', 'numero
                  'trinchera', 'clasificacion_especimen', 'descripcion_especimen', 'nombre_cientifico', 'nombre_comun',
                  'comentarios_laboratorio')
 FILTERS = ('operacion', 'pozo', 'nivel_std')
-TABLES = {'form_templates', 'form_responses', 'form_attachments', 'inventory_labels', 'container_locations', 'form_events'}
+TABLES = {'form_templates', 'form_responses', 'form_attachments', 'inventory_labels', 'container_locations', 'form_events',
+          'lab_events', 'lab_lines', 'lab_records', 'lab_containers', 'lab_links'}
 INDEXES = {
     'explorer_records_container': 'records(container_id)',
     'explorer_containers_parent': 'containers(parent_id)',
@@ -394,7 +395,8 @@ def browse(con, places, values, request):
     direct = con.execute('SELECT COUNT(*) FROM records WHERE container_id=?', (identifier,)).fetchone()[0]
     photos = con.execute(f'SELECT COUNT(*) FROM records r JOIN form_responses q ON q.record_id=r.id JOIN form_attachments a ON a.response_id=q.id WHERE r.container_id IN ({inside}) AND instr(q.values_json,a.id)>0 AND is_photo(substr(a.content,1,16),a.name)').fetchone()[0]
     label = labels_of(con, 'container', [identifier]).get(str(identifier), '')
-    return {'view': 'container', **metadata(con), 'id': identifier, 'label': label, 'payload': payload(con, label), 'kind': row['kind'],
+    from inventory_lab import retired
+    return {'view': 'container', **metadata(con), 'retired': retired(con, identifier), 'id': identifier, 'label': label, 'payload': payload(con, label), 'kind': row['kind'],
             'code': row['code'], 'title': container_title(row), 'path': places.crumbs(identifier), 'location': places.location(identifier),
             'containerCount': len(tree) - 1, 'recordCount': sum(counts.values()), 'directCount': direct, 'photoCount': photos,
             'collectionCounts': named(counts), 'containers': list_containers(con, places, places.children.get(identifier, []), page),
@@ -442,6 +444,10 @@ def detail(con, places, values):
                  # Sin ficha de origen, la fila completa es la única documentación disponible.
                  'fields': [] if forms else [{'label': k, 'value': shown_value(v)} for k, v in row.items() if k != 'desglose_declarado'],
                  'row': row})
+    from inventory_lab import record_lab
+    item['lab'] = record_lab(con, rid)
+    if item['lab']['withdrawn']:
+        item['pending'] = []
     return item
 
 

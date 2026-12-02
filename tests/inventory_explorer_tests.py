@@ -12,7 +12,8 @@ import inventory_explorer as explorer
 from PIL import Image
 
 TABLES = ('metadata', 'sources', 'contexts', 'containers', 'records', 'materials', 'audit', 'form_templates',
-          'form_responses', 'form_attachments', 'inventory_labels', 'container_locations', 'form_events')
+          'form_responses', 'form_attachments', 'inventory_labels', 'container_locations', 'form_events',
+          'lab_events', 'lab_lines', 'lab_records', 'lab_containers', 'lab_links')
 
 
 class ExplorerContracts(unittest.TestCase):

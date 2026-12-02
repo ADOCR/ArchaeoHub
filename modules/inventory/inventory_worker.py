@@ -218,8 +218,12 @@ def update_manual(con,rid,changes):
     row=con.execute('SELECT data,raw_data,source_id,revision FROM records WHERE id=?',(rid,)).fetchone()
     if not row:raise ValueError('No se encuentra el registro que quieres corregir.')
     if row[2] is not None:raise ValueError('Este registro viene de una tabla importada. Corrige la fuente para conservar su procedencia.')
-    raw={**json.loads(row[1]),**changes};raw.pop('registro',None)
-    data=prepare_manual({**raw,'registro':rid})
+    original=json.loads(row[1])
+    from inventory_lab import keep_changes
+    current=keep_changes(con,rid,original,changes)
+    # Lo ingresado no se reemplaza por lo que cambió después en laboratorio.
+    raw={**original,**{k:v for k,v in changes.items() if k not in current}};raw.pop('registro',None)
+    data=prepare_manual({**raw,**current,'registro':rid})
     context,container,collection=place(con,data)
     con.execute('UPDATE records SET context_id=?,container_id=?,collection=?,data=?,raw_data=?,revision=? WHERE id=?',(context,container,collection,dumps(data),dumps(raw),row[3]+1,rid))
     con.execute('DELETE FROM materials WHERE record_id=?',(rid,));put_materials(con,rid,data)
@@ -369,6 +373,8 @@ def export(request):
         rows=[json.loads(x[0]) for x in con.execute('SELECT data FROM records ORDER BY rowid')]
         metadata={k:json.loads(v) for k,v in con.execute('SELECT key,value FROM metadata')}
         sources=list(con.execute('SELECT path,sha256,imported_at FROM sources'))
+        from inventory_lab import export_sheets,withdrawn_ids
+        laboratory=export_sheets(con);withdrawn=withdrawn_ids(con)
     if not rows:raise ValueError('No hay registros para exportar.')
     headers=list(dict.fromkeys(k for row in rows for k in row));stats=statistics(rows)
     # Reserva exclusiva de salida y archivo temporal propio: la cancelación o el error sólo elimina nuestra reserva.
@@ -400,11 +406,14 @@ def export(request):
             sheet('Procedencia',['Ruta','SHA256','Fecha de importación'],sources)
             sheet('Proyecto',['Campo','Valor'],list(metadata.items()))
             for collection,form in MNCR_FORMS.items():
-                matching=[r for r in rows if r.get('collection_type')==collection]
+                # Lo que ya salió del inventario activo no se prepara para entregar.
+                matching=[r for r in rows if r.get('collection_type')==collection and r.get('registro') not in withdrawn]
                 head=[c for c,_ in form['columns']]
                 sheet(form['sheet'],head,[mncr_row(collection,r,metadata) for r in matching])
-            correspondencia=[[r.get('registro'),r.get('collection_type')] for r in rows if r.get('collection_type') in MNCR_FORMS]
+            correspondencia=[[r.get('registro'),r.get('collection_type')] for r in rows if r.get('collection_type') in MNCR_FORMS and r.get('registro') not in withdrawn]
             sheet('MNCR - Correspondencia',['Registro (Hub)','Colección'],correspondencia)
+            for name,head,values in laboratory:sheet(name,head,values)
+            if withdrawn:sheet('Laboratorio - Fuera',['Registro','Situación'],list(withdrawn.items()))
             sheet('MNCR - Notas',['Aviso'],[
                 ['Columnas transcritas de Manual de normas y procedimientos para el tratamiento y el manejo de las colecciones arqueológicas con contexto, MNCR 2016, Anexos 3-8, en el mismo orden. El manual (p.55) prohíbe quitar o agregar columnas: no las alteres antes de entregar.'],
                 ['Sólo se completan automáticamente los campos que el Hub registra sin ambigüedad (operación, pozo/trinchera, nivel, profundidad, caja, proyecto, código de sitio, observaciones de laboratorio). Todo lo demás queda en blanco a propósito: vacío no es cero, y el Hub no inventa cantidades ni reclasifica materiales (ver docs/INVENTORY.md).'],
@@ -427,6 +436,11 @@ def dispatch(request):
         except sqlite3.OperationalError as exc:
             cancelled(request)
             raise ValueError('No se pudo consultar el inventario. Revisa que el archivo esté disponible y sin bloquear.') from exc
+    if str(request.get('op','')).startswith('lab.'):
+        cancelled(request)
+        from inventory_lab import dispatch as dispatch_lab
+        try:return dispatch_lab(request)
+        except sqlite3.IntegrityError as exc:raise ValueError('El cambio choca con otro dato del inventario. No se aplicó nada.') from exc
     if str(request.get('op','')).startswith(('forms.','labels.')):
         cancelled(request)
         from inventory_forms import dispatch as dispatch_forms
