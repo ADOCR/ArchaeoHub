@@ -182,10 +182,10 @@ def copy_in(root, target, files, request):
     from inventory_worker import cancelled
     marks = [mark_of(p) for p, _ in files]; total = sum(m[0] for m in marks)
     if shutil.disk_usage(root).free < total + 64 * BLOCK:
-        raise ValueError('No hay espacio suficiente en el disco del inventario para copiar estos archivos.')
+        raise ValueError('No hay espacio suficiente en el disco de destino para copiar estos archivos.')
     for _, relative in files:
         if len(str(target / relative)) > MAX_PATH:
-            raise ValueError(f'La ruta de «{relative}» quedaría demasiado larga. Acorta los nombres o acerca el inventario a la raíz del disco.')
+            raise ValueError(f'La ruta de «{relative}» quedaría demasiado larga. Acorta los nombres o usa una carpeta más cerca de la raíz del disco.')
     staging = root / ('.parcial-' + uuid.uuid4().hex[:12]); staging.mkdir()
     report = Progress(total * 2, 'Copiando y comprobando archivos…'); copied = []
     try:
@@ -486,6 +486,59 @@ def verify(request, values):
             changed.append(name)
     return {'capture': row[0], 'record': row[1], 'checked': len(files), 'missing': missing[:50], 'changed': changed[:50],
             'missingCount': len(missing), 'changedCount': len(changed)}
+
+
+def backup_folder(output):
+    return output.parent / (output.stem + ' - capturas')
+
+
+def backup_files(copy, database, output, request):
+    """Copia las capturas registradas junto al respaldo `copy`, ya completo. Incluye las retiradas.
+
+    Un archivo que falta o cambió no impide respaldar lo demás, pero se informa.
+    """
+    rows = copy.execute('SELECT path,sha256 FROM capture_files ORDER BY rowid').fetchall() if exists(copy) else []
+    result = {'files': 0, 'missing': [], 'changed': [], 'missingCount': 0, 'changedCount': 0, 'folder': ''}
+    if not rows:
+        return result
+    root = root_of(copy, database); target = backup_folder(output); files = []; missing = []; expected = dict(rows)
+    for relative, _ in rows:
+        try:
+            path = located(root, relative); info = os.lstat(path)
+            if not stat.S_ISREG(info.st_mode) or is_link(path):
+                raise ValueError
+            files.append((path, relative))
+        except (OSError, ValueError):
+            missing.append(relative)
+    result.update(missing=missing[:50], missingCount=len(missing))
+    if files:
+        try:
+            staging, copied = copy_in(output.parent, target, files, request)
+        except OSError as exc:
+            raise ValueError('No se pudieron copiar las fotogrametrías y RTI. Revisa el disco de destino y sus permisos.') from exc
+        try:
+            with copy:
+                # El respaldo usa su propia carpeta: nunca comparte archivos con el inventario original.
+                copy.execute('INSERT INTO capture_folder VALUES(1,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name', (target.name,))
+            os.rename(staging, target)
+        except BaseException:
+            shutil.rmtree(staging, ignore_errors=True); raise
+        changed = [c['relative'] for c in copied if expected[c['relative']] != c['sha256']]
+        result.update(files=len(copied), folder=str(target), changed=changed[:50], changedCount=len(changed))
+    return result
+
+
+def backup_note(found):
+    """Resumen para la persona; vacío si el inventario no tiene capturas."""
+    if not found['files'] and not found['missingCount']:
+        return ''
+    note = f"Respaldo listo con {found['files']} archivos de fotogrametría y RTI."
+    if found['files']:
+        note += f" Guarda juntos el .ahinv y la carpeta «{Path(found['folder']).name}»."
+    problems = [f"faltan {found['missingCount']}: " + ', '.join(p.split('/')[-1] for p in found['missing'][:3]) if found['missingCount'] else '',
+                f"cambiaron {found['changedCount']}: " + ', '.join(p.split('/')[-1] for p in found['changed'][:3]) if found['changedCount'] else '']
+    problems = [p for p in problems if p]
+    return note + (' ATENCIÓN: ' + '; '.join(problems) + '. Búscalos en otro respaldo.' if problems else '')
 
 
 def export_sheets(con, database):

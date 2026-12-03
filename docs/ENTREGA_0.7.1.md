@@ -15,12 +15,13 @@ ni las capturas.
   asociaciones, reversión, bitácora y balance ([guía](INVENTORY_LAB.md)).
 - Fotogrametría y RTI en la ficha del material ([guía](INVENTORY_CAPTURES.md)).
 
-Los `.ahinv` anteriores se abren sin migración: sólo se agregan tablas. Con capturas, el
-respaldo debe incluir el `.ahinv` **y** su carpeta `<inventario> - capturas`.
+Los `.ahinv` anteriores se abren sin migración: sólo se agregan tablas. **Respaldar
+inventario** copia también las capturas a `<respaldo> - capturas`; conserva juntos el
+archivo y esa carpeta.
 
 ### Verificación local, 2 de diciembre de 2026 (Windows x64)
 
-191 pruebas Python aprobadas y 1 omitida; 16 de 16 pruebas de la aplicación; aceptación
+193 pruebas Python aprobadas y 1 omitida; 16 de 16 pruebas de la aplicación; aceptación
 del motor empaquetado con 28 operaciones, 2 QR decodificados y 9 pantallas; capturas
 guardadas, releídas y comprobadas con el motor empaquetado. Todo con datos sintéticos.
 Sin comprobar: inventarios reales, modelos de varios GB, lector USB físico, impresión en

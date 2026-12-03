@@ -193,6 +193,43 @@ class CaptureContracts(unittest.TestCase):
         (self.store / texture['path']).write_bytes(b'#' * texture['bytes'])
         self.assertIn('cambió', self.call('explore.thumbnails', attachments=['capture:' + texture['id']])['thumbnails']['capture:' + texture['id']]['error'])
 
+    def test_backup_includes_captures_and_opens_elsewhere(self):
+        cid = self.save(folder=str(self.model()))['capture']; texture = next(f for f in self.sets()['sets'][0]['files'] if f['name'] == 'tex/textura.png')
+        self.call('captures.retire', capture=cid, file=texture['id'], reason='QA'); before = self.snapshot(self.root)
+        # En la misma carpeta que el original: el respaldo no comparte sus archivos.
+        output = self.root / 'Respaldo.ahinv'; result = self.call('forms.backup', output=str(output))
+        self.assertEqual((result['backupCaptures']['files'], result['backupCaptures']['missingCount'], result['backupCaptures']['changedCount']), (4, 0, 0))
+        self.assertIn('Respaldo - capturas', result['backupNote']); now = self.snapshot(self.root)
+        self.assertEqual({k: now[k] for k in before if not k.endswith('.ahinv')}, {k: v for k, v in before.items() if not k.endswith('.ahinv')})
+        self.assertEqual(self.sql('SELECT name FROM capture_folder')[0][0], 'QA - capturas')
+        other = self.base / 'otra unidad'; other.mkdir(); shutil.copy2(output, other); shutil.copytree(self.root / 'Respaldo - capturas', other / 'Respaldo - capturas')
+        self.db = other / 'Respaldo.ahinv'; found = self.sets(); self.assertEqual((found['root'], found['sets'][0]['problems'], found['sets'][0]['fileCount']), ('Respaldo - capturas', 0, 3))
+        self.assertEqual(self.call('captures.verify', capture=cid)['captures']['changedCount'], 0)
+        with self.assertRaises(Exception):
+            self.call('forms.backup', output=str(output))
+        with self.assertRaisesRegex(ValueError, 'Ya existe la carpeta'):
+            (other / 'X - capturas').mkdir(); self.call('forms.backup', output=str(other / 'X.ahinv'))
+        self.assertFalse((other / 'X.ahinv').exists())
+
+    def test_backup_reports_damage_and_leaves_nothing_on_failure(self):
+        self.assertEqual(self.call('forms.backup', output=str(self.base / 'vacio.ahinv'))['backupNote'], ''); self.assertFalse((self.base / 'vacio - capturas').exists())
+        self.save(folder=str(self.model())); files = {f['name']: f for f in self.sets()['sets'][0]['files']}
+        (self.store / files['pieza.mtl']['path']).unlink(); obj = self.store / files['pieza.obj']['path']; obj.write_bytes(b'#' * obj.stat().st_size)
+        result = self.call('forms.backup', output=str(self.base / 'a.ahinv')); found = result['backupCaptures']
+        self.assertEqual((found['files'], found['missingCount'], found['changedCount']), (3, 1, 1)); self.assertIn('ATENCIÓN', result['backupNote'])
+        before = sorted(p.name for p in self.base.iterdir())
+        for patch in (mock.patch.object(captures.shutil, 'disk_usage', return_value=mock.Mock(free=1)), mock.patch.object(captures.os, 'rename', side_effect=OSError('x'))):
+            with patch, self.assertRaises(Exception):
+                self.call('forms.backup', output=str(self.base / 'b.ahinv'))
+            self.assertEqual(sorted(p.name for p in self.base.iterdir()), before)
+        flag = self.base / 'cancel'; real = captures.copy_in
+
+        def stop(*args):
+            flag.write_text('x'); return real(*args)
+        with mock.patch.object(captures, 'copy_in', stop), self.assertRaisesRegex(ValueError, 'cancelada'):
+            worker.dispatch({'database': str(self.db), 'op': 'forms.backup', 'cancelFile': str(flag), 'values': {'output': str(self.base / 'c.ahinv')}})
+        self.assertEqual(sorted(p.name for p in self.base.iterdir() if p != flag), before)
+
     def test_invalid_data(self):
         for bad in ({'method': 'otro'}, {'record': 'no'}, {'date': '2/1/26'}, {'photos': '1.5'}, {'photos': '-2'}, {'error': 'nan'}, {'scale': '5'}, {'scaleUnit': 'cm'},
                     {'sources': ['no.obj']}, {'folder': str(self.base / 'nada')}, {'lightMethod': 'x'}):
