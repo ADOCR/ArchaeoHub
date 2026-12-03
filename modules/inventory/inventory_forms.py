@@ -6,6 +6,7 @@ import csv
 import hashlib
 import io
 import json
+import os
 import math
 import re
 import sqlite3
@@ -516,10 +517,13 @@ def print_labels(con, values, request):
 
 
 def backup(con, values, request):
+    from inventory_captures import backup_files, backup_folder, backup_note
     from inventory_worker import cancelled, digest
     output = Path(values['output'])
     if output.suffix.lower() != '.ahinv':
         raise ValueError('El respaldo debe terminar en .ahinv.')
+    if os.path.lexists(backup_folder(output)):
+        raise ValueError(f'Ya existe la carpeta «{backup_folder(output).name}». Elige otro nombre para el respaldo.')
     with output.open('xb'):
         pass
     destination = None
@@ -529,8 +533,9 @@ def backup(con, values, request):
         cancelled(request)
         if destination.execute('PRAGMA integrity_check').fetchone()[0] != 'ok':
             raise ValueError('El respaldo no superó la comprobación de integridad.')
+        captures = backup_files(destination, request['database'], output, request)
         destination.close(); destination = None
-        return {'output': str(output), 'sha256': digest(output)}
+        return {'output': str(output), 'sha256': digest(output), 'backupCaptures': captures, 'backupNote': backup_note(captures)}
     except BaseException:
         if destination is not None:
             destination.close()

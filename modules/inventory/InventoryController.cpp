@@ -31,7 +31,7 @@ InventoryController::InventoryController(TaskManager &tasks,const QString &profi
         if(m_operation=="preview")m_preview=m_result.toVariantMap();
         else if(m_result.contains("database")){if(m_database!=m_result["database"].toString())m_workspace.clear();m_database=m_result["database"].toString();m_state=m_result.toVariantMap();m_preview.clear();}
         if(m_result.contains("workspace"))m_workspace=m_result["workspace"].toObject().toVariantMap();
-        finish(true,m_operation=="preview"?tr("Revisa cantidades, pendientes y colisiones antes de importar."):m_operation=="export"||m_result.contains("output")?tr("Archivo exportado sin reemplazar originales."):m_operation=="forms.submit"||m_operation=="forms.amend"?m_result["submission"].toObject()["message"].toString():m_operation=="lab.open"||m_operation=="lab.candidates"?QString():m_operation=="captures.verify"?tr("Comprobación terminada. El resultado está en la captura."):m_operation.startsWith("captures.")?tr("Captura guardada. Los archivos originales siguen en su sitio."):m_operation.startsWith("lab.")?tr("Guardado en la bitácora de laboratorio."):m_operation.startsWith("forms.")||m_operation.startsWith("labels.")?tr("Formularios y etiquetas actualizados localmente."):tr("Inventario actualizado. Los registros pendientes se excluyen del análisis."));
+        finish(true,m_operation=="preview"?tr("Revisa cantidades, pendientes y colisiones antes de importar."):!m_result["backupNote"].toString().isEmpty()?m_result["backupNote"].toString():m_operation=="export"||m_result.contains("output")?tr("Archivo exportado sin reemplazar originales."):m_operation=="forms.submit"||m_operation=="forms.amend"?m_result["submission"].toObject()["message"].toString():m_operation=="lab.open"||m_operation=="lab.candidates"?QString():m_operation=="captures.verify"?tr("Comprobación terminada. El resultado está en la captura."):m_operation.startsWith("captures.")?tr("Captura guardada. Los archivos originales siguen en su sitio."):m_operation.startsWith("lab.")?tr("Guardado en la bitácora de laboratorio."):m_operation.startsWith("forms.")||m_operation.startsWith("labels.")?tr("Formularios y etiquetas actualizados localmente."):tr("Inventario actualizado. Los registros pendientes se excluyen del análisis."));
     });
     m_timer.setSingleShot(true);connect(&m_timer,&QTimer::timeout,this,[this]{cancel();m_message=tr("La unidad tarda en responder. Se solicitó cancelar; espera a que se cierre la operación.");emit changed();});
 #ifdef Q_OS_WIN
@@ -105,7 +105,7 @@ void InventoryController::receive(){
         if(error.error!=QJsonParseError::NoError){m_process.kill();finish(false,tr("El motor devolvió una respuesta no compatible."));return;}
         if(value["type"]=="progress"){
             // Copiar o comprobar modelos grandes tarda; mientras avance no se cancela.
-            if(m_operation.startsWith("captures.")&&!m_cancelled)m_timer.start(180000);
+            if((m_operation.startsWith("captures.")||m_operation=="forms.backup")&&!m_cancelled)m_timer.start(180000);
             m_message=value["message"].toString();m_tasks.externalProgress(m_task,value["progress"].toDouble());emit changed();}else m_reply=value;
     }
 }

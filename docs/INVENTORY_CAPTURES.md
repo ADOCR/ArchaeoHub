@@ -12,8 +12,12 @@ y RTI**. Un material puede tener varias capturas. Se ofrece en todas las colecci
 
 Los archivos se copian a `<inventario> - capturas`, junto al archivo `.ahinv`. Cada copia se
 relee y se compara por SHA-256. Los originales no se mueven, modifican ni borran. Para
-respaldar o trasladar el inventario, lleva juntos el `.ahinv` y esa carpeta. **Respaldar
-inventario** copia sólo el `.ahinv`.
+respaldar o trasladar el inventario, lleva juntos el `.ahinv` y esa carpeta.
+
+**Respaldar inventario** crea el `.ahinv` y su propia carpeta `<respaldo> - capturas`, con
+todas las capturas registradas, también las retiradas, releídas y comparadas. Si un archivo
+falta o cambió, respalda lo demás y lo avisa. Los archivos puestos a mano en la carpeta, sin
+registrarlos en una ficha, no se copian.
 
 - Lo guardado no se reemplaza. Si un nombre se repite con otro contenido, el lote completo
   queda en una subcarpeta `v2`, `v3`… Los archivos iguales no se repiten.

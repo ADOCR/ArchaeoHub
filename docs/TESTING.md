@@ -2,7 +2,7 @@
 
 ## 0.7.1, 2/12/2026
 
-191 pruebas Python aprobadas y 1 omitida, y 16 de 16 en `native_controller_tests`, en
+193 pruebas Python aprobadas y 1 omitida, y 16 de 16 en `native_controller_tests`, en
 Windows x64. `verify_inventory_forms.py` completó 28 operaciones, 2 QR y 9 pantallas con
 el motor empaquetado. GitHub Actions ejecuta `source-python`, `core` y `archaeology-app`
 en Windows y Ubuntu según corresponda. Detalle y límites:
