@@ -1,4 +1,12 @@
-param([string]$QtRoot=$env:QT_ROOT,[string]$PythonExe='',[string]$StagingDirectory='', [string]$GdalBinDirectory='', [string]$GdalDataDirectory='', [string]$GdalLibrary='gdal313.dll')
+param(
+    [string]$QtRoot=$env:QT_ROOT,
+    [string]$PythonExe='',
+    [string]$StagingDirectory='',
+    [string]$GdalBinDirectory='',
+    [string]$GdalDataDirectory='',
+    [string]$GdalLibrary='gdal313.dll',
+    [string]$CompilerRuntimeDirectory=(Join-Path $env:WINDIR 'System32')
+)
 $ErrorActionPreference='Stop'
 $hubRoot=Split-Path -Parent $PSScriptRoot
 $configPath=Join-Path $hubRoot '.local\build-environment.json'
@@ -74,6 +82,23 @@ if($GdalBinDirectory){
     & $PythonExe @gisArguments
     if($LASTEXITCODE -ne 0){throw 'GDAL deployment failed.'}
 }
+# Usar el CRT de los ejecutables nativos en los dos directorios donde Windows lo carga.
+$transcriptionTarget=Join-Path $StagingDirectory 'modules\transcription\engine'
+$requiredRuntime=@('vcruntime140.dll','vcruntime140_1.dll','msvcp140.dll')
+foreach($name in $requiredRuntime){
+    if(-not(Test-Path -LiteralPath (Join-Path $CompilerRuntimeDirectory $name) -PathType Leaf)){
+        throw "Falta el runtime MSVC: $name"
+    }
+}
+$optionalRuntime=@('msvcp140_1.dll','msvcp140_2.dll','msvcp140_atomic_wait.dll','msvcp140_codecvt_ids.dll','concrt140.dll','vcomp140.dll')
+foreach($name in ($requiredRuntime + $optionalRuntime)){
+    $runtimeSource=Join-Path $CompilerRuntimeDirectory $name
+    if(Test-Path -LiteralPath $runtimeSource -PathType Leaf){
+        foreach($target in @($StagingDirectory,$transcriptionTarget)){
+            Copy-Item -LiteralPath $runtimeSource -Destination $target -Force
+        }
+    }
+}
 $translationSource=Join-Path $QtRoot 'translations\qtbase_es.qm'
 if(-not(Test-Path -LiteralPath $translationSource)){$translationSource=Join-Path $QtRoot 'lib\qt6\translations\qtbase_es.qm'}
 if(Test-Path -LiteralPath $translationSource){
@@ -102,9 +127,46 @@ if(Test-Path -LiteralPath $engineeringSource){Copy-Item -LiteralPath $engineerin
 $verificationSource=Join-Path $hubRoot 'docs\engineering\references\VERIFICATION.md'
 if(Test-Path -LiteralPath $verificationSource){Copy-Item -LiteralPath $verificationSource -Destination (Join-Path $engineeringTarget 'references') -Force}
 Copy-Item -LiteralPath (Join-Path $hubRoot 'THIRD_PARTY.md') -Destination $StagingDirectory -Force
+# Conservar el aviso original del runtime junto a las atribuciones de esta distribución.
+Copy-Item -LiteralPath (Join-Path $hubRoot 'build\modules\transcription\engine\THIRD_PARTY.md') -Destination (Join-Path $transcriptionTarget 'THIRD_PARTY.runtime-history.md') -Force
+Copy-Item -LiteralPath (Join-Path $hubRoot 'THIRD_PARTY.md') -Destination $transcriptionTarget -Force
 $licenseSource=Join-Path $hubRoot 'resources\licenses'
 if(Test-Path -LiteralPath $licenseSource){
     $licenseTarget=Join-Path $StagingDirectory 'licenses';New-Item -ItemType Directory -Path $licenseTarget -Force | Out-Null
     Get-ChildItem -LiteralPath $licenseSource | ForEach-Object {Copy-Item -LiteralPath $_.FullName -Destination $licenseTarget -Recurse -Force}
 }
+$gisNotice=if(Test-Path -LiteralPath (Join-Path $StagingDirectory 'modules\gis\engine\runtime-manifest.json') -PathType Leaf){
+    $notice='El inventario del runtime GDAL/OGR está en modules/gis/engine/runtime-manifest.json.'
+    if(Test-Path -LiteralPath (Join-Path $StagingDirectory 'modules\gis\engine\data\LICENSE.TXT') -PathType Leaf){
+        $notice+=' La licencia de sus datos está en modules/gis/engine/data/LICENSE.TXT.'
+    }
+    $notice
+}else{
+    'Este paquete no incluye el runtime GDAL/OGR opcional.'
+}
+$installationNotices=@"
+AVISOS DE INSTALACIÓN DE ARCHAEOHUB
+
+La licencia MIT siguiente cubre el código propio. Las dependencias distribuidas
+conservan sus condiciones y textos legales originales.
+La aceptación de esta pantalla confirma la lectura de estos avisos. Cada componente
+conserva su licencia y sus obligaciones de redistribución.
+
+Los textos originales se conservan en LICENSE, THIRD_PARTY.md, licenses/,
+modules/documents/engine/reading/licenses/ y modules/transcription/engine/licenses/.
+Las fuentes de Antiword están en modules/documents/engine/reading/antiword/corresponding-source.zip.
+Las atribuciones del runtime de transcripción están en modules/transcription/engine/THIRD_PARTY.runtime-history.md
+y las de esta distribución en modules/transcription/engine/THIRD_PARTY.md.
+$gisNotice
+No se incluyen pesos grandes de IA.
+
+LICENCIA ORIGINAL DEL CÓDIGO PROPIO
+
+$(Get-Content -LiteralPath (Join-Path $hubRoot 'LICENSE') -Raw -Encoding utf8)
+
+ATRIBUCIONES Y CONDICIONES DE TERCEROS
+
+$(Get-Content -LiteralPath (Join-Path $hubRoot 'THIRD_PARTY.md') -Raw -Encoding utf8)
+"@
+$installationNotices | Set-Content -LiteralPath (Join-Path $StagingDirectory 'INSTALLATION_NOTICES.txt') -Encoding utf8BOM
 Write-Output "Staged Hub: $StagingDirectory"

@@ -1,8 +1,21 @@
 """Empaqueta openpyxl como un auxiliar XLSX independiente que se carga al utilizarlo."""
 from pathlib import Path
+import json
 import subprocess
 import sys
-import shutil
+
+from build_document_engine import digest, install_generation
+
 root = Path(__file__).resolve().parents[1]
-subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--onedir", "--console", "--name", "SpreadsheetWorker", "--contents-directory", "_internal", "--distpath", str(root / "build/spreadsheet-freeze"), "--workpath", str(root / ".local/spreadsheet-freeze/work"), "--specpath", str(root / ".local/spreadsheet-freeze"), "--exclude-module", "numpy", "--exclude-module", "pandas", "--exclude-module", "PIL", str(root / "modules/coordinates/spreadsheet_worker.py")], check=True, cwd=root)
-shutil.copytree(root / "build/spreadsheet-freeze/SpreadsheetWorker", root / "build/modules/coordinates/spreadsheets", dirs_exist_ok=True)
+source = root / "modules/coordinates/spreadsheet_worker.py"
+distribution = root / "build/spreadsheet-freeze"
+work = root / ".local/spreadsheet-freeze"
+command = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--onedir", "--console",
+           "--name", "SpreadsheetWorker", "--contents-directory", "_internal",
+           "--distpath", str(distribution), "--workpath", str(work / "work"), "--specpath", str(work),
+           "--exclude-module", "numpy", "--exclude-module", "pandas", "--exclude-module", "PIL", str(source)]
+subprocess.run(command, check=True, cwd=root)
+staged = distribution / "SpreadsheetWorker"
+origin = {"sources": {source.relative_to(root).as_posix(): digest(source)}, "python": sys.version}
+(staged / "BUILD_ORIGIN.json").write_text(json.dumps(origin, indent=2) + "\n", encoding="utf-8")
+install_generation(staged, root / "build/modules/coordinates/spreadsheets", root / "build")

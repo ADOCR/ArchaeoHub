@@ -26,7 +26,7 @@ if(-not $CompilerPath){
 if(-not $CompilerPath -or -not(Test-Path -LiteralPath $CompilerPath -PathType Leaf)){
     throw 'No se encontró ISCC.exe de Inno Setup 6. Pasa -CompilerPath. Este script no descarga ni instala el compilador.'
 }
-foreach($required in @('ArchaeoHub.exe','ArchaeoWorkspace.exe','LICENSE','THIRD_PARTY.md','qt.conf','platforms\qwindows.dll','sqldrivers\qsqlite.dll')){
+foreach($required in @('ArchaeoHub.exe','ArchaeoWorkspace.exe','LICENSE','THIRD_PARTY.md','INSTALLATION_NOTICES.txt','qt.conf','platforms\qwindows.dll','sqldrivers\qsqlite.dll')){
     if(-not(Test-Path -LiteralPath (Join-Path $payload $required) -PathType Leaf)){throw "Falta un archivo de distribución requerido: $required"}
 }
 $payloadRoot=$payload.TrimEnd('\','/')+[IO.Path]::DirectorySeparatorChar

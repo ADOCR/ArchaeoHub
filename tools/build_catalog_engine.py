@@ -5,6 +5,8 @@ import shutil
 import subprocess
 import sys
 
+from build_document_engine import digest, install_generation
+
 root = Path(__file__).resolve().parents[1]
 source = root / "modules/catalog/python"
 work = root / ".local/catalog-freeze"
@@ -19,7 +21,11 @@ command = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--onedir", "--co
            str(source / "catalog_worker.py")]
 subprocess.run(command, cwd=root, check=True)
 destination = root / "build/modules/catalog/engine"
-shutil.copytree(distribution / "CatalogWorker", destination, dirs_exist_ok=True)
-shutil.copy2(source / "ORIGIN.json", destination / "ORIGIN.json")
-(destination / "engine.json").write_text(json.dumps({"protocol": 1, "domainVersion": "2.4.5", "python": sys.version.split()[0], "network": False}, indent=2), encoding="utf-8")
+staged = distribution / "CatalogWorker"
+shutil.copy2(source / "ORIGIN.json", staged / "ORIGIN.json")
+(staged / "engine.json").write_text(json.dumps({"protocol": 1, "domainVersion": "2.4.5", "python": sys.version.split()[0], "network": False}, indent=2), encoding="utf-8")
+sources = {path.relative_to(root).as_posix(): digest(path) for path in sorted(source.glob("*.py"))}
+origin = {"sources": sources, "python": sys.version}
+(staged / "BUILD_ORIGIN.json").write_text(json.dumps(origin, indent=2) + "\n", encoding="utf-8")
+install_generation(staged, destination, root / "build")
 print(f"Catalog engine staged: {destination}")
