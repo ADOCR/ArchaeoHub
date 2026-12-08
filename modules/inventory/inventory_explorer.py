@@ -245,10 +245,11 @@ def depth(row):
 
 
 def provenance(row):
-    from inventory_worker import UNIT_FIELDS
+    from inventory_worker import UNIT_FIELDS, bra_reference
     parts = (('Op.', 'operacion'), ('Pozo', 'pozo'), ('Trinchera', 'trinchera'), ('Unidad', 'unidad'),
              *((name, key) for key, _, name, _ in UNIT_FIELDS), ('Contexto', 'contexto'), ('Nivel', 'nivel_std'))
-    return ' · '.join(f'{name} {row[key]}' for name, key in parts if not blank(row.get(key)))
+    found = [f'{name} {row[key]}' for name, key in parts if not blank(row.get(key))]
+    return ' · '.join(found + ([bra_reference(row)] if bra_reference(row) else []))
 
 
 def categories(row):
@@ -339,7 +340,18 @@ def list_records(con, places, values, scope, request):
         if value:
             where.append(f"trim(CAST(json_extract(r.data,'$.{key}') AS TEXT))=?"); args.append(value)
     words = fold(text_of(values, 'query', 'Búsqueda')).split()
-    if words:
+    # «BRA 3/12» busca esa línea exacta de la bitácora; «BRA 3», todo el folio.
+    entry = re.fullmatch(r'bra (?:folio )?(\d+)(?: ?(?:[/:]|,? ?lineas?) ?(\d+))?', ' '.join(words))
+    if entry:
+        from inventory_worker import bra_lines
+        def cited(data):
+            row = json.loads(data); folio = str(row.get('bra_folio') or '').strip()
+            if not folio.isdecimal() or int(folio) != int(entry[1]):
+                return 0
+            return int(entry[2] is None or int(entry[2]) in (bra_lines(row.get('bra_linea')) or ()))
+        con.create_function('cited', 1, cited)
+        where.append('cited(r.data)')
+    elif words:
         from inventory_worker import UNIT_FIELDS
         labels_for = (('op. operacion', 'operacion'), ('pozo', 'pozo'), ('nivel', 'nivel_std'),
                       *((fold(f'{short} {name}'), key) for key, short, name, _ in UNIT_FIELDS))

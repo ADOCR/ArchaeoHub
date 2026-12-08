@@ -64,6 +64,20 @@ de commit/publicación conserva datos; no se certifica recuperación ante cortes
 energía o desconexión física. Un cierre forzado puede dejar una reserva de export
 vacía: no se identifica como exportación terminada.
 
+## Bitácora de Rescate Arqueológico (BRA)
+
+En la rama de desarrollo posterior a 0.7.1 un registro ingresado en el Hub puede citar
+su hoja foliada de la bitácora: folio (entero desde 1) y, opcionalmente, línea o líneas
+(`12`, `12-14` o `12, 15`). Una línea sin folio se rechaza. Ambos datos son opcionales,
+no forman parte del contexto arqueológico y se corrigen con historial.
+
+El explorador muestra la cita en la procedencia. Buscar `BRA 3/12` encuentra el folio 3,
+línea 12; `BRA 3` encuentra todo el folio 3. Si algún registro cita la BRA, el Excel
+agrega la hoja `Bitácora BRA`, ordenada por folio y línea. Los formularios oficiales del
+MNCR no cambian (no tienen esa casilla) y las etiquetas tampoco. El Hub no genera
+códigos de lote ni comprueba la cita contra la bitácora física. Los valores que lleguen
+en una tabla importada con esas columnas (`bra_folio`, `bra_linea`) se conservan sin validar.
+
 ## MNCR
 
 Manual: *Manual de normas y procedimientos para el tratamiento y el manejo de las

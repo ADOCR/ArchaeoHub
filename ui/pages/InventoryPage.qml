@@ -9,7 +9,7 @@ ColumnLayout {
     id: page; objectName: "inventoryWorkspace"; spacing: 10
     property var stats: inventory.state.stats || ({})
     function openEntry(){if(entryDialog.record.length>0)fillEntry("",{},"");entryDialog.open()}
-    readonly property var entryKeys: ["operacion","pozo","contexto","trinchera","unidad","nivel_std","prof_desde_cm","prof_hasta_cm","caja","bolsa_grande","bolsita","fecha","cantidad_original","comentarios_laboratorio"]
+    readonly property var entryKeys: ["bra_folio","bra_linea","operacion","pozo","contexto","trinchera","unidad","nivel_std","prof_desde_cm","prof_hasta_cm","caja","bolsa_grande","bolsita","fecha","cantidad_original","comentarios_laboratorio"]
     readonly property var unitKeys: ["sector","parcela","canal","suboperacion","sondeo","punteo","cuadro","estructura","monticulo","basamento","basurero","conchero","fogon","hornilla","cementerio","rasgo_funerario","rasgo_cultural"]
     readonly property var countKeys: ["q_arc","q_arc_coc","q_cer","q_ind","q_lit","q_const","q_muestra","q_vidrio"]
     function fillEntry(record,raw,location){
@@ -157,7 +157,7 @@ ColumnLayout {
                     }
                 }
                 GridLayout { columns: 2; Layout.fillWidth: true
-                    Repeater { id: entryFields; model: [qsTr("Operación"),qsTr("Pozo"),qsTr("Contexto"),qsTr("Trinchera"),qsTr("Unidad"),qsTr("Nivel / intervalo"),qsTr("Desde (cm)"),qsTr("Hasta (cm)"),qsTr("Caja"),qsTr("Bolsa grande"),qsTr("Bolsita"),qsTr("Fecha AAAA-MM-DD"),qsTr("Cantidad original"),qsTr("Comentarios")]
+                    Repeater { id: entryFields; model: [qsTr("Bitácora BRA · folio"),qsTr("Bitácora BRA · línea(s)"),qsTr("Operación"),qsTr("Pozo"),qsTr("Contexto"),qsTr("Trinchera"),qsTr("Unidad"),qsTr("Nivel / intervalo"),qsTr("Desde (cm)"),qsTr("Hasta (cm)"),qsTr("Caja"),qsTr("Bolsa grande"),qsTr("Bolsita"),qsTr("Fecha AAAA-MM-DD"),qsTr("Cantidad original"),qsTr("Comentarios")]
                         delegate: ColumnLayout { required property string modelData; Layout.fillWidth: true; property alias value: input.text
                             Label { text: modelData; color: Theme.muted; font.pixelSize: Theme.caption }
                             AppField { id: input; Layout.fillWidth: true; Accessible.name: modelData }

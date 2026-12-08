@@ -10,6 +10,20 @@
       "required": true
     },
     {
+      "id": "bra_folio",
+      "type": "text",
+      "label": "Ingreso · Folio de la Bitácora de Rescate (BRA)",
+      "required": false,
+      "mapping": "bra_folio"
+    },
+    {
+      "id": "bra_line",
+      "type": "text",
+      "label": "Ingreso · Línea(s) de la BRA (12, 12-14 o 12, 15)",
+      "required": false,
+      "mapping": "bra_linea"
+    },
+    {
       "id": "field_reference",
       "type": "text",
       "label": "Ingreso · Referencia de ficha, etiqueta o registro de campo",

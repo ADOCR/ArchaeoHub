@@ -28,7 +28,9 @@ MAPPINGS = ('operacion', 'pozo', 'contexto', 'trinchera', 'unidad', 'nivel_std',
             # Tipos de unidad del Anexo 2 (ver UNIT_FIELDS en inventory_worker.py).
             'sector', 'parcela', 'canal', 'suboperacion', 'sondeo', 'punteo',
             'cuadro', 'estructura', 'monticulo', 'basamento', 'basurero', 'conchero',
-            'fogon', 'hornilla', 'cementerio', 'rasgo_funerario', 'rasgo_cultural')
+            'fogon', 'hornilla', 'cementerio', 'rasgo_funerario', 'rasgo_cultural',
+            # Referencia a la Bitácora de Rescate Arqueológico.
+            'bra_folio', 'bra_linea')
 MAX_FILE = 10 * 1024 * 1024
 
 

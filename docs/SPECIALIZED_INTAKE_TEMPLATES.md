@@ -84,6 +84,12 @@ agregan desde el editor de fichas. Una ficha ya guardada dentro de un inventario
 cambia sola: la versión nueva llega a los inventarios que todavía no la tienen, o al
 importar el JSON como ficha propia.
 
+## Bitácora de Rescate (rama de desarrollo posterior a 0.7.1)
+
+Las fichas incluyen dos campos opcionales: folio y línea(s) de la BRA. No llenan ninguna
+columna oficial; ver [INVENTORY.md](INVENTORY.md). Como con los tipos de unidad, una
+ficha ya guardada dentro de un inventario no cambia sola.
+
 ## Pendiente
 
 Las marcas de material y de parte anatómica por casilla (ver tabla arriba),

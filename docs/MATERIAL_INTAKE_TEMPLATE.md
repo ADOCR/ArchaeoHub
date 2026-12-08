@@ -35,6 +35,9 @@ embalaje, las etiquetas, la procedencia o la conservación requieren revisión,
 aparece una descripción obligatoria de la incidencia. Registrar observaciones
 no equivale a una evaluación especializada ni prescribe tratamientos.
 
+La ficha también pide, de forma opcional, el folio y la línea o líneas de la Bitácora de
+Rescate Arqueológico (BRA); ver [INVENTORY.md](INVENTORY.md).
+
 ## Regla para cantidades
 
 - **Completo y verificado:** introduce los conteos finales por material y confirma
