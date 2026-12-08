@@ -6,6 +6,7 @@ lo mismo, conserva los saltos y queda en la bitácora de laboratorio. Los QR no 
 """
 import hashlib
 import json
+import re
 
 KEY = 'artifact_numbering'
 LAST = 'artifact_last_issued'
@@ -22,6 +23,26 @@ def parse(value):
         value = int(value)
     value = str(value).strip()
     return int(value) if value.isascii() and value.isdecimal() and 0 < len(value) <= 9 and int(value) > 0 else None
+
+
+def split(value):
+    """(número, letra). La letra marca un artefacto que apareció dentro de otro: 50a (manual MNCR 2016, Anexo 2)."""
+    number = parse(value)
+    if number:
+        return number, ''
+    found = re.fullmatch(r'([0-9]{1,9})([A-Za-z])', str(value or '').strip())
+    return (int(found[1]), found[2]) if found and int(found[1]) else None
+
+
+def base(value):
+    found = split(value)
+    return found[0] if found else None
+
+
+def same(value):
+    """Para comparar: 50A y 050a son el mismo número."""
+    found = split(value)
+    return (found[0], found[1].lower()) if found else None
 
 
 def written(data):
@@ -51,10 +72,10 @@ def artifacts(con):
         yield rid, json.loads(encoded), source
 
 
-def holder(con, number, rid):
+def holder(con, key, rid):
     """Otro artefacto que ya tiene ese número."""
     for other, data, _ in artifacts(con):
-        if other != rid and not copy_of(data) and parse(written(data)) == number:
+        if other != rid and not copy_of(data) and same(written(data)) == key:
             return other
     return None
 
@@ -66,7 +87,7 @@ def issued(con, number):
 
 
 def highest(con):
-    return max((n for _, data, _ in artifacts(con) if (n := parse(written(data)))), default=0)
+    return max((n for _, data, _ in artifacts(con) if (n := base(written(data)))), default=0)
 
 
 def next_number(con):
@@ -74,11 +95,12 @@ def next_number(con):
     return max(series['first'], (read(con, LAST) or 0) + 1) if series else None
 
 
-def taken(con, number, rid):
+def taken(con, value, rid):
     from inventory_lab import title
-    other = holder(con, number, rid)
+    other = holder(con, same(value), rid)
     if other:
-        raise ValueError(f'El número de artefacto {number} ya lo tiene «{title(con, other)}». El siguiente libre es {next_number(con)}.')
+        hint = 'Usa otra letra.' if split(value)[1] else f'El siguiente libre es {next_number(con)}.'
+        raise ValueError(f'El número de artefacto {value} ya lo tiene «{title(con, other)}». {hint}')
 
 
 def check(con, rid, data, previous=None):
@@ -88,14 +110,15 @@ def check(con, rid, data, previous=None):
         return
     if previous and previous.get('collection_type') == 'artefactos' and written(previous) == written(data):
         return
-    number = parse(written(data))
     if copy_of(data):
         return
+    number = base(written(data))
     if number is None:
-        raise ValueError('Con la serie del sitio activa, el número de artefacto es un entero, uno por registro.')
+        raise ValueError('Con la serie del sitio activa, el número de artefacto es un entero, uno por registro; con una letra si apareció dentro de otro (50a).')
     if number < series['first']:
-        raise ValueError(f'El número {number} es anterior al inicio de la serie ({series["first"]}) que dio el Museo.')
-    taken(con, number, rid)
+        raise ValueError(f'El número {written(data)} es anterior al inicio de la serie ({series["first"]}) que dio el Museo.')
+    taken(con, written(data), rid)
+    # 50a pertenece al 50: sólo adelanta el siguiente si el 50 aún no estaba contado.
     issued(con, number)
 
 
@@ -108,12 +131,12 @@ def summary(con):
             continue
         if not written(data):
             blank += 1
-        elif (number := parse(written(data))) is None:
+        elif (key := same(written(data))) is None:
             other += 1
         else:
-            seen[number] = seen.get(number, 0) + 1
-            below += bool(series) and number < series['first']
-    repeated = sorted(n for n, count in seen.items() if count > 1)
+            seen[key] = seen.get(key, 0) + 1
+            below += bool(series) and key[0] < series['first']
+    repeated = [f'{n}{letter}' if letter else n for n, letter in sorted(seen) if seen[n, letter] > 1]
     return {'series': series, 'next': next_number(con), 'numbered': sum(seen.values()), 'blank': blank, 'notInteger': other,
             'belowFirst': below, 'repeated': repeated[:30], 'repeatedCount': len(repeated)}
 
@@ -142,32 +165,41 @@ def plan(con, values):
     if not read(con, KEY):
         raise ValueError('Guarda primero el número inicial de la serie.')
     delivered = {r[0] for r in con.execute("SELECT l.record_id FROM lab_lines l JOIN lab_events e ON e.id=l.event_id WHERE e.kind='delivered' AND e.reverted=''")}
-    moving = []; staying = []; held = {}
+    found = []
     for rid, data, source in artifacts(con):
-        number = parse(written(data)); status = state(con, rid)[1]
+        key = split(written(data)); status = state(con, rid)[1]
         why = ('Viene de una tabla importada' if source is not None else
                'Ya se entregó al museo' if rid in delivered else
                STATUS[status] if status in FIXED else
                'Sin número' if not written(data) else
-               'No es un número entero' if number is None else '')
+               'No es un número de artefacto' if key is None else '')
+        found.append((rid, data, key, why))
+    # Un artefacto y los que aparecieron dentro cambian juntos: si uno no puede, ninguno del grupo.
+    lettered = {key[0] for _, _, key, _ in found if key and key[1]}
+    stuck = {key[0] for _, _, key, why in found if key and why and key[0] in lettered}
+    moving = []; staying = []; held = set()
+    for rid, data, key, why in found:
+        if not why and key[0] in stuck:
+            why = f'Va ligado al {key[0]}, que no cambia'
         if why:
             staying.append({'id': rid, 'title': title(con, rid), 'number': written(data), 'why': why})
-            if number and not copy_of(data):
-                held[number] = rid
+            if key and not copy_of(data):
+                held.add(key[0])
         else:
-            moving.append((number, rid))
+            moving.append((key[0], key[1], rid))
     if not moving:
         raise ValueError('No hay artefactos con número que se puedan reajustar.')
     if len(moving) > LIMIT:
         raise ValueError(f'El reajuste admite hasta {LIMIT} registros.')
-    offset = first - min(n for n, _ in moving)
+    offset = first - min(m[0] for m in moving)
     if not offset:
         raise ValueError(f'La serie por reajustar ya empieza en {first}.')
-    moving.sort()
-    clashes = sorted({n + offset for n, _ in moving} & set(held))
+    moving.sort(key=lambda m: (m[0], m[1].lower()))
+    clashes = sorted({m[0] + offset for m in moving} & held)
     if clashes:
         raise ValueError('No se puede reajustar: estos números quedarían repetidos con artefactos que no cambian: ' + ', '.join(map(str, clashes[:20])) + '.')
-    changes = [{'id': rid, 'title': title(con, rid), 'old': n, 'new': n + offset} for n, rid in moving]
+    shown = lambda number, letter: f'{number}{letter}' if letter else number
+    changes = [{'id': rid, 'title': title(con, rid), 'old': shown(n, letter), 'new': shown(n + offset, letter)} for n, letter, rid in moving]
     token = hashlib.sha256(json.dumps([[c['id'], c['old'], c['new']] for c in changes]).encode()).hexdigest()
     return {'first': first, 'offset': offset, 'changes': changes, 'staying': staying, 'token': token}
 

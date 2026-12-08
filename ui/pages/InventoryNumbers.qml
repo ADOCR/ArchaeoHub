@@ -37,9 +37,9 @@ ScrollView {
     ColumnLayout {
         width: root.availableWidth
         spacing: 8
-        Body { text: qsTr("El Museo entrega el número inicial y el equipo continúa la serie. Aplica sólo a la colección Artefactos; sin serie guardada todo funciona como antes.") }
+        Body { text: qsTr("El Museo entrega el número inicial y el equipo continúa la serie. Un artefacto hallado dentro de otro lleva letra (50a). Aplica sólo a la colección Artefactos; sin serie guardada todo funciona como antes.") }
         Label { visible: !!root.series; color: Theme.ink; font.weight: Font.DemiBold; text: qsTr("Siguiente número: %1").arg(root.numbering.next||"") }
-        Caption { visible: root.numbering.numbered!==undefined; text: qsTr("Artefactos con número: %1 · sin número: %2 · con texto que no es entero: %3").arg(root.numbering.numbered||0).arg(root.numbering.blank||0).arg(root.numbering.notInteger||0) }
+        Caption { visible: root.numbering.numbered!==undefined; text: qsTr("Artefactos con número: %1 · sin número: %2 · con otro texto: %3").arg(root.numbering.numbered||0).arg(root.numbering.blank||0).arg(root.numbering.notInteger||0) }
         Caption { visible: (root.numbering.repeatedCount||0)>0; color: Theme.warning; text: qsTr("Números repetidos que conviene revisar: %1").arg((root.numbering.repeated||[]).join(", ")) }
         Caption { visible: (root.numbering.belowFirst||0)>0; color: Theme.warning; text: qsTr("%1 artefactos tienen un número anterior al inicio de la serie. No se cambian.").arg(root.numbering.belowFirst||0) }
         Caption { text: root.responsibleName?qsTr("Arqueólogo a cargo: %1").arg(root.responsibleName):qsTr("Arqueólogo a cargo (se escribe una sola vez)") }

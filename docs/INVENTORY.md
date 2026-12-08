@@ -90,7 +90,10 @@ sitio. Aplica sólo a la colección Artefactos; las demás conservan su numeraci
 serie guardada todo funciona como antes.
 
 Con la serie activa, un número nuevo o cambiado debe ser un entero desde el inicial que no
-tenga otro artefacto. Se comprueba en las fichas, las correcciones y los pasos de laboratorio;
+tenga otro artefacto. Un artefacto hallado dentro de otro lleva además una letra (50a, 50b;
+manual 2016, Anexo 2); no adelanta el siguiente si su número base ya está contado, y al
+reajustar cambia junto con él (si alguno del grupo no puede cambiar, no cambia ninguno).
+La casilla `Dentro Art. #` sigue sin llenarse. Se comprueba en las fichas, las correcciones y los pasos de laboratorio;
 no se propone de nuevo un número ya usado, aunque se pueden usar a mano los saltos libres.
 El siguiente propuesto no retrocede salvo al reajustar la serie: un número mal tecleado muy
 alto lo adelanta, y en ese caso se escribe a mano el que corresponde. Lo ya guardado y lo importado no se rechaza ni se cambia; la pantalla informa los
@@ -99,7 +102,7 @@ repetidos, los que no son enteros y los anteriores al inicio. El número no se l
 **Reajuste antes de una entrega:** corre toda la serie lo mismo para que empiece en otro
 número y conserva los saltos. Muestra la lista antes de aplicar y se detiene si algún número
 chocaría. No cambian lo entregado, apartado o descartado, lo importado ni lo que no tiene
-número entero. Queda en la bitácora de laboratorio (se puede deshacer) y en la hoja
+un número de artefacto válido. Queda en la bitácora de laboratorio (se puede deshacer) y en la hoja
 `Numeración - Reajustes` del Excel. Las respuestas de ficha conservan lo ingresado. Los QR no
 cambian; las marcas en las piezas, las etiquetas impresas y los nombres de fotos o carpetas
 fuera del programa hay que revisarlos a mano.

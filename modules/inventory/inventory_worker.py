@@ -234,10 +234,10 @@ def place(con,data,source_id=None):
     return context_id,parent,collection
 def put_record(con,data,raw,source_id=None,revision=1):
     context_id,parent,collection=place(con,data,source_id);rid=text(data.get('registro'))
-    from inventory_numbers import check,issued,parse,written
+    from inventory_numbers import check,issued,base,written
     # Lo importado se conserva tal cual; sólo avanza el siguiente número propuesto.
     if source_id is None:check(con,rid,data)
-    elif collection=='artefactos':issued(con,parse(written(data)))
+    elif collection=='artefactos':issued(con,base(written(data)))
     con.execute('INSERT INTO records VALUES(?,?,?,?,?,?,?,?)',(rid,context_id,parent,source_id,collection,dumps(data),dumps(raw),revision))
     put_materials(con,rid,data)
     con.execute('INSERT INTO audit(record_id,action,at,after_data) VALUES(?,?,?,?)',(rid,'import' if source_id else 'create',stamp(),dumps(data)))

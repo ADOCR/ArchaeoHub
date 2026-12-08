@@ -65,6 +65,29 @@ class NumberingContracts(unittest.TestCase):
         self.add('251', collection='carbon')  # otras colecciones llevan su propia numeración
         self.assertEqual(worker.dispatch({'op': 'open', 'database': str(self.db)})['nextArtifact'], 261)
 
+    def test_letters_mark_an_artifact_found_inside_another(self):
+        self.series(50); self.add('50'); inner = self.add('50a'); self.add('50b'); self.add('51')
+        self.assertEqual(self.number(inner), '50a')
+        self.assertEqual(self.call('numbers.open')['numbering']['next'], 52)
+        self.refused('Usa otra letra', self.add, '50A')
+        for bad in ('50ab', 'a50', '50 a', '0a'):
+            self.refused('entero', self.add, bad)
+        self.refused('anterior al inicio', self.add, '12a')
+        self.shift(251)
+        self.assertEqual(self.number(inner), '251a')
+        numbers = sorted(json.loads(d)['numero_especimen'] for (d,) in self.sql('SELECT data FROM records'))
+        self.assertEqual(numbers, ['251', '251a', '251b', '252'])
+        event = self.call('lab.open')['lab']['history']['rows'][0]['id']
+        self.call('lab.revert', event=event, reason='x')
+        self.assertEqual(self.number(inner), '50a')
+
+    def test_a_piece_and_what_was_inside_move_together(self):
+        self.series(1); outer = self.add('1'); inner = self.add('1a'); free = self.add('2')
+        self.call('lab.situation', records=[outer], situation='delivered', reason='x')
+        preview = self.call('numbers.preview', first='10')['preview']
+        self.assertEqual([x['id'] for x in preview['changes']], [free])
+        self.assertEqual({(x['id'], x['why']) for x in preview['staying']}, {(outer, 'Ya se entregó al museo'), (inner, 'Va ligado al 1, que no cambia')})
+
     def test_every_way_of_writing_a_number_is_checked(self):
         self.series(10); a = self.add('10'); b = self.add(None, collection='fragmentaria', q_cer='4', cantidad_original=4)
         self.refused('ya lo tiene', self.call, 'lab.reclassify', records=[b], collection='artefactos', number='10', reason='x')

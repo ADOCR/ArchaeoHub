@@ -653,7 +653,7 @@ def revert(con, values):
 
 def restore_numbers(con, kind, detail, changed, replaced):
     """Deshacer no puede dejar dos artefactos con el mismo número."""
-    from inventory_numbers import KEY, LAST, read, store, taken, highest, parse, written, copy_of
+    from inventory_numbers import KEY, LAST, read, store, taken, highest, base, written, copy_of
     if not read(con, KEY):
         return
     if kind == 'renumber':
@@ -661,11 +661,11 @@ def restore_numbers(con, kind, detail, changed, replaced):
     # Se comprueba al final: a mitad de camino la serie se cruza consigo misma.
     for rid, before in changed.items():
         data = json.loads(before['data']); was = replaced[rid]
-        number = parse(written(data))
+        number = base(written(data))
         # Deshacer un movimiento no toca el número: los repetidos antiguos no lo impiden.
         same_number = was.get('collection_type') == data.get('collection_type') and written(was) == written(data)
         if before['collection'] == 'artefactos' and number and not copy_of(data) and not same_number:
-            taken(con, number, rid)
+            taken(con, written(data), rid)
 
 
 # --- Asociaciones ------------------------------------------------------------------
