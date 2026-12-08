@@ -88,8 +88,8 @@ serie guardada todo funciona como antes.
 Con la serie activa, un número nuevo o cambiado debe ser un entero desde el inicial que no
 tenga otro artefacto. Se comprueba en las fichas, las correcciones y los pasos de laboratorio;
 no se propone de nuevo un número ya usado, aunque se pueden usar a mano los saltos libres.
-Guardar la serie otra vez recalcula el siguiente desde lo que hay (útil tras un error de
-tecleo). Lo ya guardado y lo importado no se rechaza ni se cambia; la pantalla informa los
+El siguiente propuesto no retrocede salvo al reajustar la serie: un número mal tecleado muy
+alto lo adelanta, y en ese caso se escribe a mano el que corresponde. Lo ya guardado y lo importado no se rechaza ni se cambia; la pantalla informa los
 repetidos, los que no son enteros y los anteriores al inicio. El número no se llena solo.
 
 **Reajuste antes de una entrega:** corre toda la serie lo mismo para que empiece en otro

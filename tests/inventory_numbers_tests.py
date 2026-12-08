@@ -78,13 +78,23 @@ class NumberingContracts(unittest.TestCase):
         event = self.call('lab.reclassify', records=[a], collection='artefactos', number='1', reason='Pieza')['lab']['event']
         self.call('lab.revert', event=event, reason='Error')
         self.assertEqual(self.call('numbers.open')['numbering']['next'], 2)
-        self.assertEqual(self.series(1)['next'], 1)  # volver a guardar la serie recalcula
+        self.assertEqual(self.series(1)['next'], 2)  # guardar de nuevo la serie no retrocede
 
     def test_old_repeats_do_not_block_other_work(self):
         a = self.add('5'); b = self.add('5'); self.series(1)
         self.assertEqual(self.call('numbers.open')['numbering']['repeated'], [5])
         self.call('lab.move', records=[a], destination={'caja': '9'})
         self.call('forms.updateRecord', record=b, values={'comentarios_laboratorio': 'revisado'})
+        event = self.call('lab.move', records=[a], destination={'caja': '8'})['lab']['event']
+        self.call('lab.revert', event=event, reason='Deshacer un movimiento')
+
+    def test_undoing_a_shift_keeps_the_next_number_free(self):
+        self.series(1); self.add('1')
+        self.shift(10)
+        event = self.call('lab.open')['lab']['history']['rows'][0]['id']
+        self.add('11')
+        self.call('lab.revert', event=event, reason='x')
+        self.assertEqual(self.call('numbers.open')['numbering']['next'], 12)
 
     def test_shift_keeps_gaps_and_can_be_undone(self):
         self.series(1); a = self.add('1'); b = self.add('2'); c = self.add('5'); blank = self.add(None); other = self.add('2', collection='carbon')

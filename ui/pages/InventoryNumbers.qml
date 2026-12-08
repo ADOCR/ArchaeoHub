@@ -42,8 +42,8 @@ ScrollView {
         Caption { visible: root.numbering.numbered!==undefined; text: qsTr("Artefactos con número: %1 · sin número: %2 · con texto que no es entero: %3").arg(root.numbering.numbered||0).arg(root.numbering.blank||0).arg(root.numbering.notInteger||0) }
         Caption { visible: (root.numbering.repeatedCount||0)>0; color: Theme.warning; text: qsTr("Números repetidos que conviene revisar: %1").arg((root.numbering.repeated||[]).join(", ")) }
         Caption { visible: (root.numbering.belowFirst||0)>0; color: Theme.warning; text: qsTr("%1 artefactos tienen un número anterior al inicio de la serie. No se cambian.").arg(root.numbering.belowFirst||0) }
-        Caption { text: qsTr("Arqueólogo a cargo") }
-        AppField { id: responsible; Layout.fillWidth: true; placeholderText: root.responsibleName||qsTr("Se escribe una sola vez"); Accessible.name: qsTr("Arqueólogo a cargo") }
+        Caption { text: root.responsibleName?qsTr("Arqueólogo a cargo: %1").arg(root.responsibleName):qsTr("Arqueólogo a cargo (se escribe una sola vez)") }
+        AppField { id: responsible; visible: !root.responsibleName; Layout.fillWidth: true; Accessible.name: qsTr("Arqueólogo a cargo") }
         Caption { text: qsTr("Número inicial que dio el Museo") }
         AppField { id: first; objectName: "numbersFirst"; Layout.fillWidth: true; inputMethodHints: Qt.ImhDigitsOnly; Accessible.name: qsTr("Número inicial") }
         Caption { text: qsTr("Cómo y cuándo se recibió (oficio, correo, fecha)") }

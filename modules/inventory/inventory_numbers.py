@@ -65,9 +65,8 @@ def issued(con, number):
         store(con, LAST, number)
 
 
-def recompute(con):
-    numbers = [n for _, data, _ in artifacts(con) if (n := parse(written(data)))]
-    store(con, LAST, max(numbers, default=0))
+def highest(con):
+    return max((n for _, data, _ in artifacts(con) if (n := parse(written(data)))), default=0)
 
 
 def next_number(con):
@@ -133,8 +132,7 @@ def save_series(con, values):
     series = {'first': start_of(values), 'reference': text_of(values, 'reference', 'Cómo y cuándo se recibió', 300, True),
               'responsible': responsible_of(con, values), 'at': now()}
     store(con, KEY, series)
-    # Acción explícita: el siguiente vuelve a calcularse desde lo que hay, por si hubo un error de tecleo.
-    recompute(con)
+    issued(con, highest(con))
 
 
 def plan(con, values):
@@ -186,7 +184,8 @@ def shift(con, values):
     for change in found['changes']:
         override(con, change['id'], {'numero_especimen': str(change['new'])})
     store(con, KEY, {**series, 'first': found['first']})
-    recompute(con)
+    # El reajuste es el único paso que libera números: la serie entera cambió de lugar.
+    store(con, LAST, highest(con))
     return log(con, values, 'renumber', finish(con, detail), whole(ids), True)
 
 

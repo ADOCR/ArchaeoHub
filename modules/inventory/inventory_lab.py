@@ -636,31 +636,35 @@ def revert(con, values):
             raise ValueError('El lugar anterior ya lo ocupa otro envase con el mismo código. Registra un movimiento nuevo.')
         con.execute('UPDATE containers SET parent_id=?,signature=? WHERE id=?', (before['parent'], before['signature'], before['id']))
         set_location(con, before['id'], before['location'])
+    replaced = {}
     for rid, before in changed.items():
+        replaced[rid] = json.loads(con.execute('SELECT data FROM records WHERE id=?', (rid,)).fetchone()[0])
         if snapshot_of(con, rid)['revision'] != before['revision']:
             old = con.execute('SELECT data FROM records WHERE id=?', (rid,)).fetchone()[0]
             con.execute('UPDATE records SET container_id=?,context_id=?,collection=?,data=?,revision=revision+1 WHERE id=?', (before['container'], before['context'], before['collection'], before['data'], rid))
             con.execute('DELETE FROM materials WHERE record_id=?', (rid,)); put_materials(con, rid, json.loads(before['data']))
             con.execute('INSERT INTO audit(record_id,action,at,before_data,after_data) VALUES(?,?,?,?,?)', (rid, 'laboratory-revert', stamp(), old, before['data']))
         set_state(con, rid, before['overrides'], before['status'], before['parent'])
-    restore_numbers(con, kind, detail, changed)
+    restore_numbers(con, kind, detail, changed, replaced)
     con.execute('DELETE FROM lab_containers WHERE event_id=?', (identifier,))
     con.execute('UPDATE lab_events SET reverted=? WHERE id=?', (dumps({'at': stamp(), 'responsible': who, 'reason': reason}), identifier))
     return identifier
 
 
-def restore_numbers(con, kind, detail, changed):
+def restore_numbers(con, kind, detail, changed, replaced):
     """Deshacer no puede dejar dos artefactos con el mismo número."""
-    from inventory_numbers import KEY, LAST, read, store, taken, parse, written, copy_of
+    from inventory_numbers import KEY, LAST, read, store, taken, highest, parse, written, copy_of
     if not read(con, KEY):
         return
     if kind == 'renumber':
-        store(con, KEY, detail['series']); store(con, LAST, detail['last'])
+        store(con, KEY, detail['series']); store(con, LAST, max(detail['last'] or 0, highest(con)))
     # Se comprueba al final: a mitad de camino la serie se cruza consigo misma.
     for rid, before in changed.items():
-        data = json.loads(before['data'])
+        data = json.loads(before['data']); was = replaced[rid]
         number = parse(written(data))
-        if before['collection'] == 'artefactos' and number and not copy_of(data):
+        # Deshacer un movimiento no toca el número: los repetidos antiguos no lo impiden.
+        same_number = was.get('collection_type') == data.get('collection_type') and written(was) == written(data)
+        if before['collection'] == 'artefactos' and number and not copy_of(data) and not same_number:
             taken(con, number, rid)
 
 
