@@ -24,7 +24,11 @@ MAPPINGS = ('operacion', 'pozo', 'contexto', 'trinchera', 'unidad', 'nivel_std',
             'collection_type', 'numero_especimen', 'numero_especimen_lab',
             'numero_individuo', 'sexo', 'edad_estimada', 'descripcion_especimen',
             'clasificacion_especimen', 'nombre_cientifico', 'nombre_comun',
-            'peso_g', 'radiometria', 'resultados_radiometria')
+            'peso_g', 'radiometria', 'resultados_radiometria',
+            # Tipos de unidad del Anexo 2 (ver UNIT_FIELDS en inventory_worker.py).
+            'sector', 'parcela', 'canal', 'suboperacion', 'sondeo', 'punteo',
+            'cuadro', 'estructura', 'monticulo', 'basamento', 'basurero', 'conchero',
+            'fogon', 'hornilla', 'cementerio', 'rasgo_funerario', 'rasgo_cultural')
 MAX_FILE = 10 * 1024 * 1024
 
 

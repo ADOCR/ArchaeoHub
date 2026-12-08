@@ -245,7 +245,9 @@ def depth(row):
 
 
 def provenance(row):
-    parts = (('Op.', 'operacion'), ('Pozo', 'pozo'), ('Trinchera', 'trinchera'), ('Unidad', 'unidad'), ('Contexto', 'contexto'), ('Nivel', 'nivel_std'))
+    from inventory_worker import UNIT_FIELDS
+    parts = (('Op.', 'operacion'), ('Pozo', 'pozo'), ('Trinchera', 'trinchera'), ('Unidad', 'unidad'),
+             *((name, key) for key, _, name, _ in UNIT_FIELDS), ('Contexto', 'contexto'), ('Nivel', 'nivel_std'))
     return ' · '.join(f'{name} {row[key]}' for name, key in parts if not blank(row.get(key)))
 
 
@@ -258,8 +260,9 @@ def categories(row):
 
 def pending(collection, row, item):
     """Datos que faltan para consultar el registro. Es una ayuda del Hub; no certifica la ficha."""
+    from inventory_worker import UNIT_FIELDS
     missing = []
-    if all(blank(row.get(k)) for k in ('pozo', 'trinchera', 'unidad', 'contexto')):
+    if all(blank(row.get(k)) for k in ('pozo', 'trinchera', 'unidad', 'contexto', *(u[0] for u in UNIT_FIELDS))):
         missing.append('unidad o contexto')
     if blank(row.get('nivel_std')) and item['depth'] is None:
         missing.append('nivel o profundidad')
@@ -337,9 +340,12 @@ def list_records(con, places, values, scope, request):
             where.append(f"trim(CAST(json_extract(r.data,'$.{key}') AS TEXT))=?"); args.append(value)
     words = fold(text_of(values, 'query', 'Búsqueda')).split()
     if words:
+        from inventory_worker import UNIT_FIELDS
+        labels_for = (('op. operacion', 'operacion'), ('pozo', 'pozo'), ('nivel', 'nivel_std'),
+                      *((fold(f'{short} {name}'), key) for key, short, name, _ in UNIT_FIELDS))
         def matches(data, container, kind):
             row = json.loads(data); parts = [fold(row[k]) for k in SEARCH_FIELDS if not blank(row.get(k))]
-            for label, key in (('op. operacion', 'operacion'), ('pozo', 'pozo'), ('nivel', 'nivel_std')):
+            for label, key in labels_for:
                 if not blank(row.get(key)):
                     parts.append(label + ' ' + fold(row[key]))
             joined = '\n'.join([*parts, fold(COLLECTION_NAMES.get(kind, kind)), places.searchable(container)])

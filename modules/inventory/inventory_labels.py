@@ -64,11 +64,15 @@ def bare(value, prefix):
 
 
 def parts(row):
-    """Contexto con las abreviaturas del Anexo 2 del manual."""
+    """Contexto con las abreviaturas del Anexo 2 del manual, en el orden de los formularios."""
+    from inventory_worker import UNIT_FIELDS
     found = []
-    for key, short, head, prefix in (('operacion', 'Op.', 'Op.', r'op|operaci[oó]n'), ('pozo', 'Pz.', 'Pozo', r'pz|pozo'),
-                                     ('trinchera', 'Tr.', 'Trinchera', r'tr|trinchera'), ('unidad', '', 'Unidad', r'unidad'),
-                                     ('contexto', '', 'Otro', r'(?!)')):
+    units = {key: (key, short, name, prefix) for key, short, name, prefix in UNIT_FIELDS}
+    order = [units['sector'], units['parcela'], units['canal'], ('operacion', 'Op.', 'Op.', r'op|operaci[oó]n'),
+             units['suboperacion'], units['sondeo'], units['punteo'], ('pozo', 'Pz.', 'Pozo', r'pz|pozo'), units['cuadro'],
+             ('trinchera', 'Tr.', 'Trinchera', r'tr|trinchera'), *(units[u[0]] for u in UNIT_FIELDS[7:]),
+             ('unidad', '', 'Unidad', r'unidad'), ('contexto', '', 'Otro', r'(?!)')]
+    for key, short, head, prefix in order:
         value = bare(row.get(key), prefix)
         if value:
             found.append((head, value, (short + ' ' + value).strip()))
@@ -218,7 +222,9 @@ def box(sheet, settings, item, first, warnings):
         warnings.append(f'{name}: falta el año del estudio.')
     if len(found) > 1 and not settings['year']:
         warnings.append(f'{name}: tiene fechas de varios años; indica el año del estudio.')
-    order = ('Op.', 'Pozo', 'Trinchera', 'Unidad')
+    from inventory_worker import UNIT_FIELDS
+    # Los de siempre van primero: sin datos, la etiqueta conserva «Op.» y «Pozo».
+    order = ('Op.', 'Pozo', 'Trinchera', 'Unidad', *(u[2] for u in UNIT_FIELDS))
     used = [h for h in order if any(h == p[0] for r in rows for p in parts(r))]
     heads = used[:2] + [h for h in order if h not in used][:max(0, 2 - len(used))]
     body = {}

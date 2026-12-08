@@ -75,12 +75,18 @@ artefacto de una entrada de Artefactos y el número de individuo de una de
 Restos óseos humanos. `docs/INVENTORY.md` y `tests/inventory_tests.py`
 documentan y prueban el enrutamiento por colección.
 
+## Tipos de unidad (rama de desarrollo posterior a 0.7.1)
+
+«Cuadro» es un tipo de unidad más y pide su identificador (por ejemplo N40E20).
+Sector, Suboperación, Estructura, Rasgo cultural y Rasgo funerario son campos
+opcionales aparte, porque pueden darse a la vez. Los demás tipos del Anexo 2 se
+agregan desde el editor de fichas. Una ficha ya guardada dentro de un inventario no
+cambia sola: la versión nueva llega a los inventarios que todavía no la tienen, o al
+importar el JSON como ficha propia.
+
 ## Pendiente
 
-Las marcas de material y de parte anatómica por casilla (ver tabla arriba)
-y los tipos de contexto del Anexo 2 que el Hub no modela todavía (Sector,
-Parcela, Canal, Suboperación, Sondeo, Punteo, Cuadro, Montículo, Basamento,
-Basurero, Conchero, Fogón, Hornilla-horno, Cementerio, Rasgo Funerario,
-Rasgo Cultural) siguen fuera de estas fichas. Ampliar cualquiera de las dos
-requiere volver a verificar contra el manual qué significa cada casilla,
+Las marcas de material y de parte anatómica por casilla (ver tabla arriba),
+Coordenadas y "Dentro Art. #" siguen fuera. Ampliarlas requiere volver a verificar
+contra el manual qué significa cada casilla,
 no inferirlo.

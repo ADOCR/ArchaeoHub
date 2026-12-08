@@ -100,16 +100,19 @@ Op., Subop., Sd., Pt., Pz., Cd., Tr., Est., M., B., Bas., Con., Fg., Hn., Cem.,
 RF., RC.) están definidas en el Anexo 2 del manual (Coordenadas, Sector, Parcela,
 Canal, Operación, Suboperación, Sondeo, Punteo, Pozo, Cuadro, Trinchera,
 Estructura, Montículo, Basamento, Basurero, Conchero, Fogón, Hornilla-horno,
-Cementerio, Rasgo Funerario, Rasgo Cultural); el Hub sólo tiene campo propio para
-Operación, Pozo, Trinchera, Nivel y Profundidad, así que el resto siempre queda
-vacío hasta que el Hub registre esos tipos de contexto por separado.
+Cementerio, Rasgo Funerario, Rasgo Cultural). En la rama de desarrollo posterior a
+0.7.1 cada uno, salvo Coordenadas, tiene su propio campo de texto, opcional y
+combinable con los demás (`UNIT_FIELDS` en `inventory_worker.py`), y llena su casilla
+oficial sin agregar ni quitar columnas. Coord. y "Dentro Art. #" siguen vacías. Las
+categorías del Anexo 2 sin casilla propia (Estrato, Piso, Perfil, Relleno, etc.) no
+tienen campo. Un contexto ya guardado no cambia: los campos nuevos sólo lo distinguen
+cuando tienen valor. El resumen por operación, pozo y nivel todavía no separa por
+cuadro, y el explorador no filtra por cuadro (sí lo busca como texto).
 
 Esto prepara datos con el formato de columnas verificado contra el manual; no
 genera una imitación visual de las hojas de cálculo originales del MNCR (bordes,
 combinación de celdas, tipo de letra) ni certifica conformidad de recepción: el
 MNCR revisa y valida cada entrega. Pendiente: las casillas de marca por material y
-por parte anatómica de cada colección, los tipos de contexto del Anexo 2 que el
-Hub no modela todavía (Sector, Parcela, Canal, Suboperación, Sondeo, Punteo,
-Cuadro, Montículo, Basamento, Basurero, Conchero, Fogón, Hornilla-horno,
-Cementerio, Rasgo Funerario, Rasgo Cultural), validación de obligatoriedad y
+por parte anatómica de cada colección, Coordenadas, "Dentro Art. #", la casilla
+"Otro", validación de obligatoriedad y
 revisión por el MNCR.

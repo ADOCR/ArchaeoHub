@@ -23,6 +23,29 @@ CATEGORIES = {'q_arc':'Arcilla','q_arc_coc':'Arcilla cocida','q_cer':'Cerámica'
 COLLECTIONS = ['fragmentaria','artefactos','humanos','fauna','botanica','carbon','pendiente']
 SCHEMA = 1
 
+# Tipos de unidad del Anexo 2 con casilla propia en los Anexos 3-8 y que no tenían campo.
+# Todos son texto libre y opcionales; un registro puede tener varios a la vez.
+# (clave, abreviatura, nombre, prefijo que no se repite al rotular)
+UNIT_FIELDS = (
+    ('sector', 'Sc.', 'Sector', r'sc|sector'),
+    ('parcela', 'Pc.', 'Parcela', r'pc|parcela'),
+    ('canal', 'C.', 'Canal', r'c|canal'),
+    ('suboperacion', 'Subop.', 'Suboperación', r'subop|suboperaci[oó]n'),
+    ('sondeo', 'Sd.', 'Sondeo', r'sd|sondeo'),
+    ('punteo', 'Pt.', 'Punteo', r'pt|punteo'),
+    ('cuadro', 'Cd.', 'Cuadro', r'cd|cuadro'),
+    ('estructura', 'Est.', 'Estructura', r'est|estructura'),
+    ('monticulo', 'M.', 'Montículo', r'm|mont[ií]culo'),
+    ('basamento', 'B.', 'Basamento', r'b|basamento'),
+    ('basurero', 'Bas.', 'Basurero', r'bas|basurero'),
+    ('conchero', 'Con.', 'Conchero', r'con|conchero'),
+    ('fogon', 'Fg.', 'Fogón', r'fg|fog[oó]n'),
+    ('hornilla', 'Hn.', 'Hornilla-horno', r'hn|hornilla(?:-horno)?|horno'),
+    ('cementerio', 'Cem.', 'Cementerio', r'cem|cementerio'),
+    ('rasgo_funerario', 'RF.', 'Rasgo funerario', r'rf|rasgo funerario'),
+    ('rasgo_cultural', 'RC.', 'Rasgo cultural', r'rc|rasgo cultural'),
+)
+
 # Columnas de los seis formularios oficiales del MNCR (Manual de normas y
 # procedimientos para el tratamiento y el manejo de las colecciones
 # arqueológicas con contexto, MNCR 2016, Anexos 3-8), transcritas tal cual
@@ -40,10 +63,10 @@ SCHEMA = 1
 # "Adobe"); adivinar esa correspondencia podría desplazar cantidades a la
 # categoría oficial equivocada. Vacío no es cero (ver docs/INVENTORY.md).
 _CONTEXTUAL = [
-    ('Coord.',None),('Sc.',None),('Pc.',None),('C.',None),('Op.','operacion'),
-    ('Subop.',None),('Sd.',None),('Pt.',None),('Pz.','pozo'),
-    ('Cd.',None),('Tr.','trinchera'),('Est.',None),('M.',None),('B.',None),('Bas.',None),
-    ('Con.',None),('Fg.',None),('Hn.',None),('Cem.',None),('RF.',None),('RC.',None),
+    ('Coord.',None),('Sc.','sector'),('Pc.','parcela'),('C.','canal'),('Op.','operacion'),
+    ('Subop.','suboperacion'),('Sd.','sondeo'),('Pt.','punteo'),('Pz.','pozo'),
+    ('Cd.','cuadro'),('Tr.','trinchera'),('Est.','estructura'),('M.','monticulo'),('B.','basamento'),('Bas.','basurero'),
+    ('Con.','conchero'),('Fg.','fogon'),('Hn.','hornilla'),('Cem.','cementerio'),('RF.','rasgo_funerario'),('RC.','rasgo_cultural'),
     ('Dentro Art. #',None),('Otro',None),('Nv.','nivel_std'),('Prof.(cm)','profundidad'),
     ('Observaciones','comentarios_laboratorio'),
 ]
@@ -193,6 +216,8 @@ def place(con,data,source_id=None):
     if not rid or len(rid)>256:raise ValueError('Cada registro requiere un identificador estable de hasta 256 caracteres.')
     for key in ('cantidad_original','cantidad_analisis','suma_desglose',*CATEGORIES):number(data.get(key),key)
     context={k:data.get(k) for k in CONTEXT_FIELDS}
+    # Sólo entran con valor: así no cambia la firma de los contextos ya guardados.
+    context.update({k:data[k] for k,*_ in UNIT_FIELDS if text(data.get(k))})
     signature=dumps(context)
     con.execute('INSERT OR IGNORE INTO contexts(signature,data) VALUES(?,?)',(signature,signature))
     context_id=con.execute('SELECT id FROM contexts WHERE signature=?',(signature,)).fetchone()[0]
@@ -317,6 +342,9 @@ def prepare_manual(data):
     if text(row.get('fecha')):
         try:date.fromisoformat(row['fecha'])
         except ValueError:raise ValueError('Usa la fecha AAAA-MM-DD.')
+    for k,*_ in UNIT_FIELDS:
+        value=text(row.pop(k,None))
+        if value:row[k]=value
     for k in CATEGORIES:row[k]=count(row.get(k),CATEGORIES[k])
     original=count(row.get('cantidad_original'));values=[v for k,v in row.items() if k in CATEGORIES and v is not None]
     described=sum(values) if values else None
@@ -421,7 +449,7 @@ def export(request):
             if stale:sheet('Laboratorio - Peso por revisar',['Registro','Aviso'],[[r,'Salió una parte: anota el nuevo peso en «Laboratorio». La casilla MNCR queda vacía.'] for r in sorted(stale)])
             sheet('MNCR - Notas',['Aviso'],[
                 ['Columnas transcritas de Manual de normas y procedimientos para el tratamiento y el manejo de las colecciones arqueológicas con contexto, MNCR 2016, Anexos 3-8, en el mismo orden. El manual (p.55) prohíbe quitar o agregar columnas: no las alteres antes de entregar.'],
-                ['Sólo se completan automáticamente los campos que el Hub registra sin ambigüedad (operación, pozo/trinchera, nivel, profundidad, caja, proyecto, código de sitio, observaciones de laboratorio). Todo lo demás queda en blanco a propósito: vacío no es cero, y el Hub no inventa cantidades ni reclasifica materiales (ver docs/INVENTORY.md).'],
+                ['Sólo se completan automáticamente los campos que el Hub registra sin ambigüedad (operación y demás tipos de unidad del Anexo 2, nivel, profundidad, caja, proyecto, código de sitio, observaciones de laboratorio). Todo lo demás queda en blanco a propósito: vacío no es cero, y el Hub no inventa cantidades ni reclasifica materiales (ver docs/INVENTORY.md).'],
                 ['Las cantidades por material (Cer./Lít./Ad./Mt./Vd./Lz./Otros y la fila Naturaleza) no se completan solas: las categorías del Hub no corresponden una a una con las columnas oficiales del MNCR.'],
                 ['"MNCR - Correspondencia" conecta cada fila con su registro del Hub para revisarla; esa hoja no es parte del formulario oficial.'],
                 ['Esto prepara datos; no certifica conformidad ni recepción. El MNCR revisa y valida cada entrega.']])
