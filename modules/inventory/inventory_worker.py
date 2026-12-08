@@ -336,10 +336,14 @@ def import_source(request):
 
 # Bitácora de Rescate Arqueológico (BRA): hojas foliadas con líneas numeradas. Es una referencia
 # del registro, no parte del contexto, y no tiene casilla en los formularios del MNCR.
+def bra_text(value):
+    """Una tabla importada puede traer 3.0 donde la bitácora dice 3."""
+    if isinstance(value,float) and value.is_integer():value=int(value)
+    return text(value)
 def bra_lines(value):
     """Líneas escritas como «12», «12-14» o «12, 15»; None si no se pueden interpretar."""
     found=set()
-    for part in text(value).split(','):
+    for part in bra_text(value).split(','):
         match=re.fullmatch(r'\s*(\d{1,6})(?:\s*-\s*(\d{1,6}))?\s*',part)
         if not match:return None
         first=int(match[1]);last=int(match[2] or first)
@@ -347,9 +351,7 @@ def bra_lines(value):
         found.update(range(first,last+1))
     return found
 def bra_check(row):
-    folio=row.pop('bra_folio',None);line=text(row.pop('bra_linea',None))
-    if isinstance(folio,float) and folio.is_integer():folio=int(folio)
-    folio=text(folio)
+    folio=bra_text(row.pop('bra_folio',None));line=bra_text(row.pop('bra_linea',None))
     if not folio and not line:return
     if not folio:raise ValueError('Indica el folio de la bitácora (BRA) de esa línea.')
     if not re.fullmatch(r'\d{1,6}',folio) or int(folio)<1:raise ValueError('El folio de la BRA es un número entero desde 1.')
@@ -358,7 +360,7 @@ def bra_check(row):
         if bra_lines(line) is None:raise ValueError('Escribe las líneas de la BRA como 12, 12-14 o 12, 15.')
         row['bra_linea']=re.sub(r'\s*,\s*',', ',re.sub(r'\s*-\s*','-',line))
 def bra_reference(row):
-    folio=text(row.get('bra_folio'));line=text(row.get('bra_linea'))
+    folio=bra_text(row.get('bra_folio'));line=bra_text(row.get('bra_linea'))
     if not folio:return ''
     if not line:return f'BRA folio {folio}'
     return f"BRA folio {folio}, {'líneas' if '-' in line or ',' in line else 'línea'} {line}"
@@ -366,7 +368,7 @@ def bra_sheet(rows,withdrawn):
     head=['Folio','Línea(s)','Registro (Hub)','Colección','Número','Operación','Cuadro','Pozo','Nivel','Caja','Bolsa grande','Bolsita','Cantidad original','Situación']
     keys=['bra_folio','bra_linea','registro','collection_type','numero_especimen','operacion','cuadro','pozo','nivel_std','caja','bolsa_grande','bolsita','cantidad_original']
     def order(row):
-        folio=text(row.get('bra_folio'));lines=bra_lines(row.get('bra_linea')) or {0}
+        folio=bra_text(row.get('bra_folio'));lines=bra_lines(row.get('bra_linea')) or {0}
         return (int(folio) if folio.isdecimal() else 0,folio,min(lines),text(row.get('registro')))
     found=sorted((r for r in rows if text(r.get('bra_folio'))),key=order)
     return head,[[r.get(k) for k in keys]+[withdrawn.get(r.get('registro'))] for r in found]

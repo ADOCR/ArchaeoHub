@@ -59,6 +59,19 @@ class LogbookContracts(unittest.TestCase):
         self.assertEqual(self.search('BRA folio 31, línea 1'), {other})
         self.assertEqual(self.search('BRA 3/99'), set())
 
+    def test_imported_numbers_and_similar_words(self):
+        rid = self.add(); data = {**self.data(rid), 'bra_folio': 3.0, 'bra_linea': 12.0, 'comentarios_laboratorio': 'obra 3'}
+        con = sqlite3.connect(self.db)
+        try:
+            with con:
+                con.execute('UPDATE records SET data=? WHERE id=?', (json.dumps(data), rid))
+        finally:
+            con.close()
+        self.assertEqual(self.search('BRA 3/12'), {rid})
+        self.assertEqual(explorer.provenance(data).split(' · ')[-1], 'BRA folio 3, línea 12')
+        # «obra 3» no es una cita: usa la búsqueda normal por palabras.
+        self.assertEqual(self.search('obra 3'), {rid})
+
     def test_survives_laboratory_and_is_exported_apart(self):
         rid = self.add(bra_folio='3', bra_linea='12', cuadro='N40E20')
         self.call('lab.move', records=[rid], destination={'caja': '2'})

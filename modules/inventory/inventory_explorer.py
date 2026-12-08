@@ -343,9 +343,9 @@ def list_records(con, places, values, scope, request):
     # «BRA 3/12» busca esa línea exacta de la bitácora; «BRA 3», todo el folio.
     entry = re.fullmatch(r'bra (?:folio )?(\d+)(?: ?(?:[/:]|,? ?lineas?) ?(\d+))?', ' '.join(words))
     if entry:
-        from inventory_worker import bra_lines
+        from inventory_worker import bra_lines, bra_text
         def cited(data):
-            row = json.loads(data); folio = str(row.get('bra_folio') or '').strip()
+            row = json.loads(data); folio = bra_text(row.get('bra_folio'))
             if not folio.isdecimal() or int(folio) != int(entry[1]):
                 return 0
             return int(entry[2] is None or int(entry[2]) in (bra_lines(row.get('bra_linea')) or ()))
