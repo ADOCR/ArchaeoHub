@@ -64,6 +64,51 @@ de commit/publicación conserva datos; no se certifica recuperación ante cortes
 energía o desconexión física. Un cierre forzado puede dejar una reserva de export
 vacía: no se identifica como exportación terminada.
 
+## Bitácora de Rescate Arqueológico (BRA)
+
+En la rama de desarrollo posterior a 0.7.1 un registro ingresado en el Hub puede citar
+su hoja foliada de la bitácora: folio (entero desde 1) y, opcionalmente, línea o líneas
+(`12`, `12-14` o `12, 15`). Una línea sin folio se rechaza. Ambos datos son opcionales,
+no forman parte del contexto arqueológico y se corrigen con historial.
+
+El explorador muestra la cita en la procedencia. Buscar `BRA 3/12` encuentra el folio 3,
+línea 12; `BRA 3` encuentra todo el folio 3. Si algún registro cita la BRA, el Excel
+agrega la hoja `Bitácora BRA`, ordenada por folio y línea, y tras ellos sigue el orden de cada
+renglón (procedimiento de fiscalización 7.3.4): número de bien o muestra, tipo de material,
+descripción breve, procedencia y fecha de recolección. El tipo de material de la
+fragmentaria son las categorías contadas y en las demás, la colección. Muestra los datos
+actuales: tras un reajuste, el número difiere del escrito a mano. Los formularios oficiales del
+MNCR no cambian (no tienen esa casilla) y las etiquetas tampoco. El Hub no genera
+códigos de lote ni comprueba la cita contra la bitácora física. Los valores que lleguen
+en una tabla importada con esas columnas (`bra_folio`, `bra_linea`) se conservan sin validar.
+
+## Número de artefacto del sitio
+
+En la rama de desarrollo posterior a 0.7.1, **N.º de artefacto…** guarda el número inicial
+que entrega el MNCR (manual 2016, p.33, norma 5) y cómo se recibió. Cada inventario es de un
+sitio. Aplica sólo a la colección Artefactos; las demás conservan su numeración propia. Sin
+serie guardada todo funciona como antes.
+
+Con la serie activa, un número nuevo o cambiado debe ser un entero desde el inicial que no
+tenga otro artefacto. Un artefacto hallado dentro de otro lleva además una letra (50a, 50b;
+manual 2016, Anexo 2); no adelanta el siguiente si su número base ya está contado, y al
+reajustar cambia junto con él (si alguno del grupo no puede cambiar, no cambia ninguno).
+La casilla `Dentro Art. #` sigue sin llenarse. Se comprueba en las fichas, las correcciones y los pasos de laboratorio;
+no se propone de nuevo un número ya usado, aunque se pueden usar a mano los saltos libres.
+El siguiente propuesto no retrocede salvo al reajustar la serie: un número mal tecleado muy
+alto lo adelanta, y en ese caso se escribe a mano el que corresponde. Lo ya guardado y lo importado no se rechaza ni se cambia; la pantalla informa los
+repetidos, los que no son enteros y los anteriores al inicio. El número no se llena solo.
+
+**Reajuste antes de una entrega:** corre toda la serie lo mismo para que empiece en otro
+número y conserva los saltos. Muestra la lista antes de aplicar y se detiene si algún número
+chocaría. No cambian lo entregado, apartado o descartado, lo importado ni lo que no tiene
+un número de artefacto válido. Queda en la bitácora de laboratorio (se puede deshacer) y en la hoja
+`Numeración - Reajustes` del Excel. Las respuestas de ficha conservan lo ingresado. Los QR no
+cambian; las marcas en las piezas, las etiquetas impresas y los nombres de fotos o carpetas
+fuera del programa hay que revisarlos a mano.
+
+La app no fusiona inventarios de dos equipos: cada uno reajusta el suyo.
+
 ## MNCR
 
 Manual: *Manual de normas y procedimientos para el tratamiento y el manejo de las
@@ -85,13 +130,17 @@ cinco plantillas de ingreso especializado (`resources/form-templates/*-intake.js
 ver [SPECIALIZED_INTAKE_TEMPLATES.md](SPECIALIZED_INTAKE_TEMPLATES.md)), número de
 espécimen, descripción, clasificación, nombre científico/común, sexo, edad
 estimada, peso y radiometría (Sí/No) cuando se capturaron por esa vía. Las
-cantidades por material (Anexo 3: Cer./Lít./Ad./Mt./Vd./Lz./Otros; Anexo 4:
-Naturaleza) y las partes anatómicas de humanos y fauna quedan **vacías a
-propósito**: las categorías propias del Hub (`CATEGORIES`) no corresponden una a
-una con las columnas oficiales -"Arcilla" no es "Adobe", "Material constructivo"
-no es necesariamente "Adobe" tampoco- y el significado de esas casillas -marca de
-presencia o conteo- no se fijó con la certeza que exige no adivinar datos
-institucionales. Vacío no es cero. Una hoja `MNCR -
+casillas de material, naturaleza, partes anatómicas y clase se marcan con `X` por
+presencia (manual 2016, pp.56-57; `inventory_marks.py`), nunca con cantidades. En
+fragmentaria, `Cer.`, `Lít.` y `Vd.` salen de lo contado mayor que cero; adobe, metal,
+loza y «Otros» sólo si se anotaron en la ficha («Arcilla» no se asume adobe). Las demás
+salen de las casillas de la ficha de su colección. Sin marca no significa «ausente».
+`Año` y `Excavación` (dd/mm/aaaa) salen de la fecha de recolección e `Investigador`, del
+arqueólogo a cargo guardado en el inventario. La hoja `MNCR - Por revisar` lista caja,
+fecha, número o marcas faltantes; es una ayuda del Hub, no un requisito oficial, y no
+bloquea nada. Al separar una parte en laboratorio, sus marcas se vuelven a anotar. Las
+fichas ya guardadas dentro de un inventario no ganan las casillas solas.
+Una hoja `MNCR -
 Correspondencia` conecta cada fila exportada con su registro del Hub, fuera de las
 hojas oficiales para no agregarles una columna.
 
@@ -100,16 +149,20 @@ Op., Subop., Sd., Pt., Pz., Cd., Tr., Est., M., B., Bas., Con., Fg., Hn., Cem.,
 RF., RC.) están definidas en el Anexo 2 del manual (Coordenadas, Sector, Parcela,
 Canal, Operación, Suboperación, Sondeo, Punteo, Pozo, Cuadro, Trinchera,
 Estructura, Montículo, Basamento, Basurero, Conchero, Fogón, Hornilla-horno,
-Cementerio, Rasgo Funerario, Rasgo Cultural); el Hub sólo tiene campo propio para
-Operación, Pozo, Trinchera, Nivel y Profundidad, así que el resto siempre queda
-vacío hasta que el Hub registre esos tipos de contexto por separado.
+Cementerio, Rasgo Funerario, Rasgo Cultural). En la rama de desarrollo posterior a
+0.7.1 cada uno, salvo Coordenadas, tiene su propio campo de texto, opcional y
+combinable con los demás (`UNIT_FIELDS` en `inventory_worker.py`), y llena su casilla
+oficial sin agregar ni quitar columnas. Coord. y "Dentro Art. #" siguen vacías. Las
+categorías del Anexo 2 sin casilla propia (Estrato, Piso, Perfil, Relleno, etc.) no
+tienen campo. Los campos nuevos sólo distinguen contextos cuando tienen valor, así que
+los ya guardados sin ellos no cambian. Excepción: un registro importado cuya tabla ya
+traía columnas con esos nombres recibe su contexto propio la próxima vez que laboratorio
+lo modifica. El resumen por operación, pozo y nivel todavía no separa por
+cuadro, y el explorador no filtra por cuadro (sí lo busca como texto).
 
 Esto prepara datos con el formato de columnas verificado contra el manual; no
 genera una imitación visual de las hojas de cálculo originales del MNCR (bordes,
 combinación de celdas, tipo de letra) ni certifica conformidad de recepción: el
-MNCR revisa y valida cada entrega. Pendiente: las casillas de marca por material y
-por parte anatómica de cada colección, los tipos de contexto del Anexo 2 que el
-Hub no modela todavía (Sector, Parcela, Canal, Suboperación, Sondeo, Punteo,
-Cuadro, Montículo, Basamento, Basurero, Conchero, Fogón, Hornilla-horno,
-Cementerio, Rasgo Funerario, Rasgo Cultural), validación de obligatoriedad y
-revisión por el MNCR.
+MNCR revisa y valida cada entrega. Pendiente: Coordenadas, "Dentro Art. #", la casilla
+"Otro" de la información contextual, las fechas de inventario y análisis, Registrador,
+Analista, Nombre del monumento y la revisión por el MNCR.

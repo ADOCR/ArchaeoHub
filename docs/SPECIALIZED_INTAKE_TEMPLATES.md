@@ -41,15 +41,11 @@ de parte anatómica:
 | Botánica (Anexo 7) | Número de registro, descripción, peso en gramos, nombre científico/común | N° MFl., Descripción general, Peso (gr.), Científico, Común |
 | Carbón vegetal (Anexo 8) | Número de campo, número de laboratorio, descripción, peso, radiometría (Sí/No/Pendiente) y resultados | N°. MC14 (Campo/Laboratorio), Descripción general, Peso (gr.), Radiometría (Sí)/(No), Resultados |
 
-Cada campo específico tiene un textarea de observaciones sin vincular para
-las casillas que el manual exige marcar por parte anatómica o por material
-presente (cráneo, dentales, extremidades, Cer./Lit./Co./Fa./Au/Cu/Gn/Md./Vi.,
-Pez/Anfibio/Reptil/Ave/Mamífero/Concha, etc.): su significado exacto —marca
-de presencia o conteo— no se fijó a partir del manual con la certeza que
-exige no adivinar datos institucionales, así que siguen en blanco en la
-exportación MNCR y se completan a mano, con la observación como referencia.
-Esto no cambió respecto a `MNCR_FORMS` en `inventory_worker.py`: sólo se
-amplió qué puede llegar sin ambigüedad desde una ficha.
+Desde la rama de desarrollo posterior a 0.7.1, las fichas de artefactos, restos óseos,
+fauna y fragmentaria incluyen casillas para las marcas oficiales (naturaleza, partes
+anatómicas, clase, concha y materiales), que el Excel escribe como `X` (manual 2016,
+pp.56-57). Las notas de texto siguen disponibles; en restos óseos, las observaciones de
+partes llenan su casilla (por ejemplo «N.I.»). Ver [INVENTORY.md](INVENTORY.md).
 
 ## Radiometría (carbón)
 
@@ -75,12 +71,23 @@ artefacto de una entrada de Artefactos y el número de individuo de una de
 Restos óseos humanos. `docs/INVENTORY.md` y `tests/inventory_tests.py`
 documentan y prueban el enrutamiento por colección.
 
+## Tipos de unidad (rama de desarrollo posterior a 0.7.1)
+
+«Cuadro» es un tipo de unidad más y pide su identificador (por ejemplo N40E20).
+Sector, Suboperación, Estructura, Rasgo cultural y Rasgo funerario son campos
+opcionales aparte, porque pueden darse a la vez. Los demás tipos del Anexo 2 se
+agregan desde el editor de fichas. Una ficha ya guardada dentro de un inventario no
+cambia sola: la versión nueva llega a los inventarios que todavía no la tienen, o al
+importar el JSON como ficha propia.
+
+## Bitácora de Rescate (rama de desarrollo posterior a 0.7.1)
+
+Las fichas incluyen dos campos opcionales: folio y línea(s) de la BRA. No llenan ninguna
+columna oficial; ver [INVENTORY.md](INVENTORY.md). Como con los tipos de unidad, una
+ficha ya guardada dentro de un inventario no cambia sola.
+
 ## Pendiente
 
-Las marcas de material y de parte anatómica por casilla (ver tabla arriba)
-y los tipos de contexto del Anexo 2 que el Hub no modela todavía (Sector,
-Parcela, Canal, Suboperación, Sondeo, Punteo, Cuadro, Montículo, Basamento,
-Basurero, Conchero, Fogón, Hornilla-horno, Cementerio, Rasgo Funerario,
-Rasgo Cultural) siguen fuera de estas fichas. Ampliar cualquiera de las dos
-requiere volver a verificar contra el manual qué significa cada casilla,
+Coordenadas y "Dentro Art. #" siguen fuera. Ampliarlas requiere volver a verificar
+contra el manual qué significa cada casilla,
 no inferirlo.

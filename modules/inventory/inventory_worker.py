@@ -8,6 +8,7 @@ import hashlib
 import io
 import json
 import math
+import re
 import os
 import sqlite3
 import sys
@@ -23,6 +24,29 @@ CATEGORIES = {'q_arc':'Arcilla','q_arc_coc':'Arcilla cocida','q_cer':'Cerámica'
 COLLECTIONS = ['fragmentaria','artefactos','humanos','fauna','botanica','carbon','pendiente']
 SCHEMA = 1
 
+# Tipos de unidad del Anexo 2 con casilla propia en los Anexos 3-8 y que no tenían campo.
+# Todos son texto libre y opcionales; un registro puede tener varios a la vez.
+# (clave, abreviatura, nombre, prefijo que no se repite al rotular)
+UNIT_FIELDS = (
+    ('sector', 'Sc.', 'Sector', r'sc|sector'),
+    ('parcela', 'Pc.', 'Parcela', r'pc|parcela'),
+    ('canal', 'C.', 'Canal', r'c|canal'),
+    ('suboperacion', 'Subop.', 'Suboperación', r'subop|suboperaci[oó]n'),
+    ('sondeo', 'Sd.', 'Sondeo', r'sd|sondeo'),
+    ('punteo', 'Pt.', 'Punteo', r'pt|punteo'),
+    ('cuadro', 'Cd.', 'Cuadro', r'cd|cuadro'),
+    ('estructura', 'Est.', 'Estructura', r'est|estructura'),
+    ('monticulo', 'M.', 'Montículo', r'm|mont[ií]culo'),
+    ('basamento', 'B.', 'Basamento', r'b|basamento'),
+    ('basurero', 'Bas.', 'Basurero', r'bas|basurero'),
+    ('conchero', 'Con.', 'Conchero', r'con|conchero'),
+    ('fogon', 'Fg.', 'Fogón', r'fg|fog[oó]n'),
+    ('hornilla', 'Hn.', 'Hornilla-horno', r'hn|hornilla(?:-horno)?|horno'),
+    ('cementerio', 'Cem.', 'Cementerio', r'cem|cementerio'),
+    ('rasgo_funerario', 'RF.', 'Rasgo funerario', r'rf|rasgo funerario'),
+    ('rasgo_cultural', 'RC.', 'Rasgo cultural', r'rc|rasgo cultural'),
+)
+
 # Columnas de los seis formularios oficiales del MNCR (Manual de normas y
 # procedimientos para el tratamiento y el manejo de las colecciones
 # arqueológicas con contexto, MNCR 2016, Anexos 3-8), transcritas tal cual
@@ -34,16 +58,14 @@ SCHEMA = 1
 # valor cuando se puede llenar sin ambigüedad: un nombre de campo del Hub
 # (fila o metadata, ver mncr_value), o None cuando el Hub no tiene un dato
 # equivalente y la celda debe quedar vacía para completarse a mano en Excel.
-# Las columnas de conteo por material NO se llenan automáticamente: las
-# categorías propias del Hub (CATEGORIES) no corresponden una a una con las
-# columnas oficiales (p. ej. "Arcilla" y "Material constructivo" no son
-# "Adobe"); adivinar esa correspondencia podría desplazar cantidades a la
-# categoría oficial equivocada. Vacío no es cero (ver docs/INVENTORY.md).
+# Las columnas de material, naturaleza, partes y clase se marcan con X por
+# presencia y nunca reciben cantidades (ver inventory_marks.py y
+# docs/INVENTORY.md). Sin marca no es «no hay».
 _CONTEXTUAL = [
-    ('Coord.',None),('Sc.',None),('Pc.',None),('C.',None),('Op.','operacion'),
-    ('Subop.',None),('Sd.',None),('Pt.',None),('Pz.','pozo'),
-    ('Cd.',None),('Tr.','trinchera'),('Est.',None),('M.',None),('B.',None),('Bas.',None),
-    ('Con.',None),('Fg.',None),('Hn.',None),('Cem.',None),('RF.',None),('RC.',None),
+    ('Coord.',None),('Sc.','sector'),('Pc.','parcela'),('C.','canal'),('Op.','operacion'),
+    ('Subop.','suboperacion'),('Sd.','sondeo'),('Pt.','punteo'),('Pz.','pozo'),
+    ('Cd.','cuadro'),('Tr.','trinchera'),('Est.','estructura'),('M.','monticulo'),('B.','basamento'),('Bas.','basurero'),
+    ('Con.','conchero'),('Fg.','fogon'),('Hn.','hornilla'),('Cem.','cementerio'),('RF.','rasgo_funerario'),('RC.','rasgo_cultural'),
     ('Dentro Art. #',None),('Otro',None),('Nv.','nivel_std'),('Prof.(cm)','profundidad'),
     ('Observaciones','comentarios_laboratorio'),
 ]
@@ -108,6 +130,12 @@ def mncr_value(field,row,metadata):
     # (ver MNCR_FORMS); el resto queda None y safe_cell lo deja vacío.
     if field is None:return None
     if field=='project':return metadata.get('project')
+    if field=='investigator':return metadata.get('investigator') or None
+    if field in ('anio','fecha_excavacion'):
+        # El manual (p.56) pide las fechas como dd/mm/aaaa.
+        try:found=date.fromisoformat(text(row.get('fecha')))
+        except ValueError:return None
+        return found.year if field=='anio' else found.strftime('%d/%m/%Y')
     if field=='site':return metadata.get('site')
     if field=='profundidad':
         desde,hasta=row.get('prof_desde_cm'),row.get('prof_hasta_cm')
@@ -118,7 +146,15 @@ def mncr_value(field,row,metadata):
     if field=='radiometria_no':return 'X' if row.get('radiometria')=='No' else None
     return row.get(field)
 def mncr_row(collection,row,metadata):
-    return [mncr_value(field,row,metadata) for _,field in MNCR_FORMS[collection]['columns']]
+    from inventory_marks import columns,value
+    mark=columns(collection);common={'Año':'anio','Excavación':'fecha_excavacion','Investigador':'investigator'}
+    result=[];seen=set()
+    for name,field in MNCR_FORMS[collection]['columns']:
+        # La primera «Otro» es de la información contextual; la de marcas es la que va después.
+        again=name in seen;seen.add(name)
+        if field is None and name in mark and (name!='Otro' or again):result.append(value(row,mark[name]))
+        else:result.append(mncr_value(field or common.get(name),row,metadata))
+    return result
 MAX_ROWS = 100000
 
 def stamp(): return datetime.now(timezone.utc).isoformat()
@@ -193,6 +229,8 @@ def place(con,data,source_id=None):
     if not rid or len(rid)>256:raise ValueError('Cada registro requiere un identificador estable de hasta 256 caracteres.')
     for key in ('cantidad_original','cantidad_analisis','suma_desglose',*CATEGORIES):number(data.get(key),key)
     context={k:data.get(k) for k in CONTEXT_FIELDS}
+    # Sólo entran con valor: así no cambia la firma de los contextos ya guardados.
+    context.update({k:data[k] for k,*_ in UNIT_FIELDS if text(data.get(k))})
     signature=dumps(context)
     con.execute('INSERT OR IGNORE INTO contexts(signature,data) VALUES(?,?)',(signature,signature))
     context_id=con.execute('SELECT id FROM contexts WHERE signature=?',(signature,)).fetchone()[0]
@@ -208,6 +246,10 @@ def place(con,data,source_id=None):
     return context_id,parent,collection
 def put_record(con,data,raw,source_id=None,revision=1):
     context_id,parent,collection=place(con,data,source_id);rid=text(data.get('registro'))
+    from inventory_numbers import check,issued,base,written
+    # Lo importado se conserva tal cual; sólo avanza el siguiente número propuesto.
+    if source_id is None:check(con,rid,data)
+    elif collection=='artefactos':issued(con,base(written(data)))
     con.execute('INSERT INTO records VALUES(?,?,?,?,?,?,?,?)',(rid,context_id,parent,source_id,collection,dumps(data),dumps(raw),revision))
     put_materials(con,rid,data)
     con.execute('INSERT INTO audit(record_id,action,at,after_data) VALUES(?,?,?,?)',(rid,'import' if source_id else 'create',stamp(),dumps(data)))
@@ -225,6 +267,8 @@ def update_manual(con,rid,changes):
     raw={**original,**{k:v for k,v in changes.items() if k not in current}};raw.pop('registro',None)
     data=prepare_manual({**raw,**current,'registro':rid})
     context,container,collection=place(con,data)
+    from inventory_numbers import check
+    check(con,rid,data,json.loads(row[0]))
     con.execute('UPDATE records SET context_id=?,container_id=?,collection=?,data=?,raw_data=?,revision=? WHERE id=?',(context,container,collection,dumps(data),dumps(raw),row[3]+1,rid))
     con.execute('DELETE FROM materials WHERE record_id=?',(rid,));put_materials(con,rid,data)
     con.execute('INSERT INTO audit(record_id,action,at,before_data,after_data) VALUES(?,?,?,?,?)',(rid,'update',stamp(),row[0],dumps(data)))
@@ -308,6 +352,59 @@ def import_source(request):
         cancelled(request)
     return snapshot(request)
 
+# Bitácora de Rescate Arqueológico (BRA): hojas foliadas con líneas numeradas. Es una referencia
+# del registro, no parte del contexto, y no tiene casilla en los formularios del MNCR.
+def bra_text(value):
+    """Una tabla importada puede traer 3.0 donde la bitácora dice 3."""
+    if isinstance(value,float) and value.is_integer():value=int(value)
+    return text(value)
+def bra_lines(value):
+    """Líneas escritas como «12», «12-14» o «12, 15»; None si no se pueden interpretar."""
+    found=set()
+    for part in bra_text(value).split(','):
+        match=re.fullmatch(r'\s*(\d{1,6})(?:\s*-\s*(\d{1,6}))?\s*',part)
+        if not match:return None
+        first=int(match[1]);last=int(match[2] or first)
+        if first<1 or last<first or last-first>999:return None
+        found.update(range(first,last+1))
+    return found
+def bra_check(row):
+    folio=bra_text(row.pop('bra_folio',None));line=bra_text(row.pop('bra_linea',None))
+    if not folio and not line:return
+    if not folio:raise ValueError('Indica el folio de la bitácora (BRA) de esa línea.')
+    if not re.fullmatch(r'\d{1,6}',folio) or int(folio)<1:raise ValueError('El folio de la BRA es un número entero desde 1.')
+    row['bra_folio']=str(int(folio))
+    if line:
+        if bra_lines(line) is None:raise ValueError('Escribe las líneas de la BRA como 12, 12-14 o 12, 15.')
+        row['bra_linea']=re.sub(r'\s*,\s*',', ',re.sub(r'\s*-\s*','-',line))
+def bra_reference(row):
+    folio=bra_text(row.get('bra_folio'));line=bra_text(row.get('bra_linea'))
+    if not folio:return ''
+    if not line:return f'BRA folio {folio}'
+    return f"BRA folio {folio}, {'líneas' if '-' in line or ',' in line else 'línea'} {line}"
+def bra_sheet(rows,withdrawn):
+    """Tras folio y línea, el orden de cada renglón de la bitácora (procedimiento MNCR, 7.3.4)."""
+    from inventory_explorer import COLLECTION_NAMES,provenance,depth
+    from inventory_labels import day
+    head=['Folio','Línea(s)','Número de bien o muestra','Tipo de material','Descripción breve','Procedencia','Fecha de recolección',
+          'Registro (Hub)','Colección','Caja','Bolsa grande','Bolsita','Cantidad original','Situación']
+    def material(row):
+        kind=text(row.get('collection_type'))
+        if kind!='fragmentaria':return COLLECTION_NAMES.get(kind,kind)
+        # Sólo lo contado como presente; no se deduce el material de la descripción.
+        counted=row.get('desglose_declarado') or row
+        return ', '.join(name for key,name in CATEGORIES.items() if text(counted.get(key)) not in ('','0','0.0'))
+    def line(row):
+        described=[text(row.get(k)) for k in ('clasificacion_especimen','descripcion_especimen')]
+        place=[provenance({**row,'bra_folio':None}),depth(row)]
+        return [row.get('bra_folio'),row.get('bra_linea'),row.get('numero_especimen'),material(row),' · '.join(x for x in described if x),
+                ' · '.join(x for x in place if x),day(row.get('fecha')),row.get('registro'),row.get('collection_type'),
+                row.get('caja'),row.get('bolsa_grande'),row.get('bolsita'),row.get('cantidad_original'),withdrawn.get(row.get('registro'))]
+    def order(row):
+        folio=bra_text(row.get('bra_folio'));lines=bra_lines(row.get('bra_linea')) or {0}
+        return (int(folio) if folio.isdecimal() else 0,folio,min(lines),text(row.get('registro')))
+    return head,[line(r) for r in sorted((r for r in rows if text(r.get('bra_folio'))),key=order)]
+
 def prepare_manual(data):
     row=dict(data);row['registro']=text(row.get('registro')) or 'manual:'+str(uuid.uuid4())
     if not text(row.get('operacion')):raise ValueError('Indica la operación del contexto.')
@@ -317,6 +414,12 @@ def prepare_manual(data):
     if text(row.get('fecha')):
         try:date.fromisoformat(row['fecha'])
         except ValueError:raise ValueError('Usa la fecha AAAA-MM-DD.')
+    for k,*_ in UNIT_FIELDS:
+        value=text(row.pop(k,None))
+        if value:row[k]=value
+    bra_check(row)
+    from inventory_marks import clean
+    clean(row)
     for k in CATEGORIES:row[k]=count(row.get(k),CATEGORIES[k])
     original=count(row.get('cantidad_original'));values=[v for k,v in row.items() if k in CATEGORIES and v is not None]
     described=sum(values) if values else None
@@ -355,11 +458,15 @@ def snapshot(request):
         rows=[json.loads(x[0]) for x in con.execute('SELECT data FROM records ORDER BY rowid')]
         metadata={k:json.loads(v) for k,v in con.execute('SELECT key,value FROM metadata')}
         containers={kind:n for kind,n in con.execute('WITH RECURSIVE used(id) AS (SELECT container_id FROM records WHERE container_id IS NOT NULL UNION SELECT c.parent_id FROM containers c JOIN used u ON c.id=u.id WHERE c.parent_id IS NOT NULL) SELECT kind,COUNT(*) FROM containers WHERE id IN (SELECT id FROM used) GROUP BY kind')}
-    stats=statistics(rows);query=text(request.get('query')).casefold();pending=request.get('pendingOnly',False)
+    stats=statistics(rows);numbering=None
+    if metadata.get('artifact_numbering'):
+        from inventory_numbers import next_number
+        with database(request['database']) as con:numbering=next_number(con)
+    query=text(request.get('query')).casefold();pending=request.get('pendingOnly',False)
     shown=[r for r in rows if (not query or query in dumps(r).casefold()) and (not pending or not usable(r))]
     page=max(0,int(request.get('page',0)));page_size=100
     return {'database':request['database'],'metadata':metadata,'stats':stats,'containers':containers,'rows':shown[page*page_size:(page+1)*page_size],
-            'filtered':len(shown),'page':page,'pages':max(1,math.ceil(len(shown)/page_size))}
+            'filtered':len(shown),'nextArtifact':numbering,'page':page,'pages':max(1,math.ceil(len(shown)/page_size))}
 
 def safe_cell(value):
     if isinstance(value,(dict,list)):return dumps(value)
@@ -377,6 +484,10 @@ def export(request):
         from inventory_captures import export_sheets as capture_sheets
         laboratory=export_sheets(con)+capture_sheets(con,request['database']);withdrawn=not_delivered(con)
         stale=stale_weights(con)-set(withdrawn)
+        from inventory_numbers import export_sheets as number_sheets
+        renumbered=number_sheets(con)
+        from inventory_labels import settings_of
+        investigator=settings_of(con)['investigator']
     if not rows:raise ValueError('No hay registros para exportar.')
     headers=list(dict.fromkeys(k for row in rows for k in row));stats=statistics(rows)
     # Reserva exclusiva de salida y archivo temporal propio: la cancelación o el error sólo elimina nuestra reserva.
@@ -411,18 +522,25 @@ def export(request):
                 # Lo que salió o no está en el laboratorio no se prepara para entregar.
                 matching=[r for r in rows if r.get('collection_type')==collection and r.get('registro') not in withdrawn]
                 head=[c for c,_ in form['columns']]
-                sheet(form['sheet'],head,[mncr_row(collection,{**r,'peso_g':None} if r.get('registro') in stale else r,metadata) for r in matching])
+                sheet(form['sheet'],head,[mncr_row(collection,{**r,'peso_g':None} if r.get('registro') in stale else r,{**metadata,'investigator':investigator}) for r in matching])
             correspondencia=[[r.get('registro'),r.get('collection_type')] for r in rows if r.get('collection_type') in MNCR_FORMS and r.get('registro') not in withdrawn]
             sheet('MNCR - Correspondencia',['Registro (Hub)','Colección'],correspondencia)
-            for name,head,values in laboratory:sheet(name,head,values)
+            from inventory_marks import missing
+            review=[[r.get('registro'),r.get('collection_type'),', '.join(found)] for r in rows
+                    if r.get('collection_type') in MNCR_FORMS and r.get('registro') not in withdrawn and (found:=missing(r))]
+            if review:sheet('MNCR - Por revisar',['Registro (Hub)','Colección','Conviene completar'],review)
+            bra_head,bra_rows=bra_sheet(rows,withdrawn)
+            # Hoja propia del Hub: los formularios oficiales no admiten columnas nuevas.
+            if bra_rows:sheet('Bitácora BRA',bra_head,bra_rows)
+            for name,head,values in renumbered+laboratory:sheet(name,head,values)
             if withdrawn:sheet('Laboratorio - Fuera',['Registro','Situación'],list(withdrawn.items()))
             # Un peso anterior a una salida parcial no se entrega como vigente.
             stale={r['registro'] for r in rows if r.get('registro') in stale and text(r.get('peso_g'))}
             if stale:sheet('Laboratorio - Peso por revisar',['Registro','Aviso'],[[r,'Salió una parte: anota el nuevo peso en «Laboratorio». La casilla MNCR queda vacía.'] for r in sorted(stale)])
             sheet('MNCR - Notas',['Aviso'],[
                 ['Columnas transcritas de Manual de normas y procedimientos para el tratamiento y el manejo de las colecciones arqueológicas con contexto, MNCR 2016, Anexos 3-8, en el mismo orden. El manual (p.55) prohíbe quitar o agregar columnas: no las alteres antes de entregar.'],
-                ['Sólo se completan automáticamente los campos que el Hub registra sin ambigüedad (operación, pozo/trinchera, nivel, profundidad, caja, proyecto, código de sitio, observaciones de laboratorio). Todo lo demás queda en blanco a propósito: vacío no es cero, y el Hub no inventa cantidades ni reclasifica materiales (ver docs/INVENTORY.md).'],
-                ['Las cantidades por material (Cer./Lít./Ad./Mt./Vd./Lz./Otros y la fila Naturaleza) no se completan solas: las categorías del Hub no corresponden una a una con las columnas oficiales del MNCR.'],
+                ['Sólo se completan automáticamente los campos que el Hub registra sin ambigüedad (operación y demás tipos de unidad del Anexo 2, nivel, profundidad, caja, proyecto, código de sitio, observaciones de laboratorio). Todo lo demás queda en blanco a propósito: vacío no es cero, y el Hub no inventa cantidades ni reclasifica materiales (ver docs/INVENTORY.md).'],
+                ['Las casillas de material, naturaleza, partes anatómicas y clase se marcan con X por presencia (pp.56-57). En fragmentaria, Cer./Lít./Vd. salen también de lo contado; las demás sólo si alguien las marcó. "MNCR - Por revisar" avisa lo que falta; no es un requisito oficial.'],
                 ['"MNCR - Correspondencia" conecta cada fila con su registro del Hub para revisarla; esa hoja no es parte del formulario oficial.'],
                 ['Esto prepara datos; no certifica conformidad ni recepción. El MNCR revisa y valida cada entrega.']])
             book.save(temp);book.close()
@@ -445,6 +563,10 @@ def dispatch(request):
         from inventory_captures import dispatch as dispatch_captures
         try:return dispatch_captures(request)
         except OSError as exc:raise ValueError('No se pudo leer o copiar un archivo. Revisa que esté disponible y que haya permiso en la carpeta del inventario.') from exc
+    if str(request.get('op','')).startswith('numbers.'):
+        cancelled(request)
+        from inventory_numbers import dispatch as dispatch_numbers
+        return dispatch_numbers(request)
     if str(request.get('op','')).startswith('lab.'):
         cancelled(request)
         from inventory_lab import dispatch as dispatch_lab

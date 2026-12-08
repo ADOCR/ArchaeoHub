@@ -9,13 +9,16 @@ ColumnLayout {
     id: page; objectName: "inventoryWorkspace"; spacing: 10
     property var stats: inventory.state.stats || ({})
     function openEntry(){if(entryDialog.record.length>0)fillEntry("",{},"");entryDialog.open()}
-    readonly property var entryKeys: ["operacion","pozo","contexto","trinchera","unidad","nivel_std","prof_desde_cm","prof_hasta_cm","caja","bolsa_grande","bolsita","fecha","cantidad_original","comentarios_laboratorio"]
+    readonly property var entryKeys: ["bra_folio","bra_linea","operacion","pozo","contexto","trinchera","unidad","nivel_std","prof_desde_cm","prof_hasta_cm","caja","bolsa_grande","bolsita","fecha","cantidad_original","comentarios_laboratorio"]
+    readonly property var unitKeys: ["sector","parcela","canal","suboperacion","sondeo","punteo","cuadro","estructura","monticulo","basamento","basurero","conchero","fogon","hornilla","cementerio","rasgo_funerario","rasgo_cultural"]
     readonly property var countKeys: ["q_arc","q_arc_coc","q_cer","q_ind","q_lit","q_const","q_muestra","q_vidrio"]
     function fillEntry(record,raw,location){
         entryDialog.record=record
         let show=v=>v===undefined||v===null?"":String(v)
         for(let i=0;i<entryKeys.length;i++)entryFields.itemAt(i).value=show(raw[entryKeys[i]])
         for(let i=0;i<countKeys.length;i++)counts.itemAt(i).value=show(raw[countKeys[i]])
+        for(let i=0;i<unitKeys.length;i++)unitFields.itemAt(i).value=show(raw[unitKeys[i]])
+        entryDialog.moreUnits=unitKeys.some(k=>show(raw[k]).length>0)
         entryPlace.text=location
     }
     function correct(info){
@@ -28,6 +31,7 @@ ColumnLayout {
     function openExplorer(code){formsDialog.open();formsView.showExplorer(code||"")}
     function showRecord(id,row){detailDialog.record=id;detailDialog.info=({});detail.text=JSON.stringify(row,null,2);detailDialog.open();inventory.executeForm("forms.record",{record:id})}
     function openForms(){formsDialog.open();inventory.executeForm("forms.open",{})}
+    function openNumbers(){numbersDialog.open();numbersView.load()}
     RowLayout { Layout.fillWidth: true
         Symbol { name: "tools"; tint: Theme.accent }
         Label { text: qsTr("Inventario de materiales"); color: Theme.ink; font.pixelSize: Theme.h1; font.weight: Font.DemiBold; Layout.fillWidth: true }
@@ -41,6 +45,7 @@ ColumnLayout {
             ActionButton { text: qsTr("Exportar…"); enabled: inventory.opened&&!inventory.busy; onClicked: exportFile.open() }
             ActionButton { text: qsTr("Localizar y explorar…"); symbol: "search"; enabled: inventory.opened; onClicked: page.openExplorer("") }
             ActionButton { text: qsTr("Formularios y QR…"); enabled: inventory.opened&&!inventory.busy; onClicked: page.openForms() }
+            ActionButton { text: qsTr("N.º de artefacto…"); enabled: inventory.opened&&!inventory.busy; onClicked: page.openNumbers() }
             ActionButton { text: qsTr("Cancelar"); visible: inventory.busy; onClicked: inventory.cancel() }
         }
     }
@@ -88,6 +93,9 @@ ColumnLayout {
     FileDialog { id: exportFile; title: qsTr("Exportar sin reemplazar archivos"); fileMode: FileDialog.SaveFile; nameFilters: [qsTr("Excel (*.xlsx)"),qsTr("CSV (*.csv)")]; defaultSuffix: selectedNameFilter.index===0?"xlsx":"csv"; onAccepted: inventory.exportFile(selectedFile) }
     Dialog { id: formsDialog; title: qsTr("Formularios y etiquetas del inventario"); modal: true; anchors.centerIn: Overlay.overlay; width: Math.min(1160,page.width); height: Math.min(780,page.height); standardButtons: Dialog.Close
         contentItem: InventoryForms { id: formsView; onRecordRequested: (record,row) => page.showRecord(record,row) }
+    }
+    Dialog { id: numbersDialog; title: qsTr("Número de artefacto del sitio"); modal: true; anchors.centerIn: Overlay.overlay; width: Math.min(700,page.width); height: Math.min(720,page.height); standardButtons: Dialog.Close
+        contentItem: InventoryNumbers { id: numbersView }
     }
     Dialog { id: chooserDialog; objectName: "inventoryChooser"; title: qsTr("¿Qué vas a ingresar?"); modal: true; anchors.centerIn: Overlay.overlay; width: Math.min(700,page.width); height: Math.min(implicitHeight,page.height); standardButtons: Dialog.Cancel
         contentItem: ScrollView { id: chooserScroll; clip: true; contentWidth: availableWidth
@@ -140,12 +148,21 @@ ColumnLayout {
             ScrollView { Layout.fillWidth: true; Layout.fillHeight: true; TextArea { id: detail; readOnly: true; textFormat: TextEdit.PlainText; wrapMode: TextEdit.Wrap; color: Theme.body; font.pixelSize: Theme.caption } }
         }
     }
-    Dialog { id: entryDialog; property bool saving: false; property string record: ""; title: record.length>0?qsTr("Corregir material fragmentario"):qsTr("Ingreso de material fragmentario"); modal: true; anchors.centerIn: Overlay.overlay; width: Math.min(760,page.width); height: Math.min(650,page.height); standardButtons: Dialog.Close
+    Dialog { id: entryDialog; property bool saving: false; property bool moreUnits: false; property string record: ""; title: record.length>0?qsTr("Corregir material fragmentario"):qsTr("Ingreso de material fragmentario"); modal: true; anchors.centerIn: Overlay.overlay; width: Math.min(760,page.width); height: Math.min(650,page.height); standardButtons: Dialog.Close
         contentItem: ScrollView { clip: true; contentWidth: availableWidth; enabled: !inventory.busy
             ColumnLayout { width: parent.width; spacing: 10
                 Label { text: qsTr("Cada ingreso representa un contexto y envase. Cantidad cuenta unidades de material, no bolsitas. No se infieren profundidades."); color: Theme.body; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                ActionButton { text: entryDialog.moreUnits?qsTr("Ocultar otras unidades"):qsTr("Otras unidades (Cuadro, Sector, Rasgo…)"); onClicked: entryDialog.moreUnits=!entryDialog.moreUnits }
+                GridLayout { columns: 2; Layout.fillWidth: true; visible: entryDialog.moreUnits
+                    Repeater { id: unitFields; model: [qsTr("Sector"),qsTr("Parcela"),qsTr("Canal"),qsTr("Suboperación"),qsTr("Sondeo"),qsTr("Punteo"),qsTr("Cuadro"),qsTr("Estructura"),qsTr("Montículo"),qsTr("Basamento"),qsTr("Basurero"),qsTr("Conchero"),qsTr("Fogón"),qsTr("Hornilla-horno"),qsTr("Cementerio"),qsTr("Rasgo funerario"),qsTr("Rasgo cultural")]
+                        delegate: ColumnLayout { required property string modelData; Layout.fillWidth: true; property alias value: input.text
+                            Label { text: modelData; color: Theme.muted; font.pixelSize: Theme.caption }
+                            AppField { id: input; Layout.fillWidth: true; Accessible.name: modelData }
+                        }
+                    }
+                }
                 GridLayout { columns: 2; Layout.fillWidth: true
-                    Repeater { id: entryFields; model: [qsTr("Operación"),qsTr("Pozo"),qsTr("Contexto"),qsTr("Trinchera"),qsTr("Unidad"),qsTr("Nivel / intervalo"),qsTr("Desde (cm)"),qsTr("Hasta (cm)"),qsTr("Caja"),qsTr("Bolsa grande"),qsTr("Bolsita"),qsTr("Fecha AAAA-MM-DD"),qsTr("Cantidad original"),qsTr("Comentarios")]
+                    Repeater { id: entryFields; model: [qsTr("Bitácora BRA · folio"),qsTr("Bitácora BRA · línea(s)"),qsTr("Operación"),qsTr("Pozo"),qsTr("Contexto"),qsTr("Trinchera"),qsTr("Unidad"),qsTr("Nivel / intervalo"),qsTr("Desde (cm)"),qsTr("Hasta (cm)"),qsTr("Caja"),qsTr("Bolsa grande"),qsTr("Bolsita"),qsTr("Fecha AAAA-MM-DD"),qsTr("Cantidad original"),qsTr("Comentarios")]
                         delegate: ColumnLayout { required property string modelData; Layout.fillWidth: true; property alias value: input.text
                             Label { text: modelData; color: Theme.muted; font.pixelSize: Theme.caption }
                             AppField { id: input; Layout.fillWidth: true; Accessible.name: modelData }
@@ -169,6 +186,7 @@ ColumnLayout {
                         let row={};
                         for(let i=0;i<page.entryKeys.length;i++)row[page.entryKeys[i]]=entryFields.itemAt(i).value;
                         for(let i=0;i<page.countKeys.length;i++)row[page.countKeys[i]]=counts.itemAt(i).value;
+                        for(let i=0;i<page.unitKeys.length;i++)row[page.unitKeys[i]]=unitFields.itemAt(i).value;
                         entryDialog.saving=true;
                         if(entryDialog.record.length>0)inventory.executeForm("forms.updateRecord",{record:entryDialog.record,values:row,location:entryPlace.text})
                         else{if(entryPlace.text.length>0)row.ubicacion_fisica=entryPlace.text;inventory.add(row)}

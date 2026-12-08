@@ -117,8 +117,8 @@ class InventoryTests(unittest.TestCase):
   self.assertEqual(values['Op.'],'2');self.assertEqual(values['Pz.'],'P1');self.assertEqual(values['Nv.'],'1-2')
   self.assertEqual(values['Prof.(cm)'],'10-20');self.assertEqual(values['Observaciones'],'Hallazgo cerca de muro')
   self.assertEqual(values['Nombre Proyecto'],'Sintético')
-  # Las cantidades por material no se adivinan: aunque hay q_cer, "Cer." queda vacía.
-  self.assertIsNone(values['Cer.']);self.assertIsNone(values['Sc.']);self.assertIsNone(values['Tr.'])
+  # El manual (p.56) pide marcar la presencia: hay cerámica contada y va una X, no la cantidad.
+  self.assertEqual(values['Cer.'],'X');self.assertIsNone(values['Lít.']);self.assertIsNone(values['Ad.']);self.assertIsNone(values['Sc.']);self.assertIsNone(values['Tr.'])
   # Un registro humano usa su propia hoja, y trinchera cae en Tr., no en Pz.
   hum=book['MNCR Anexo 5 - Rest.Óseos Hum.'];self.assertEqual(hum.max_row,2)
   humVals=dict(zip([c.value for c in hum[1]],[c.value for c in hum[2]]))

@@ -10,6 +10,20 @@
       "required": true
     },
     {
+      "id": "bra_folio",
+      "type": "text",
+      "label": "Ingreso · Folio de la Bitácora de Rescate (BRA)",
+      "required": false,
+      "mapping": "bra_folio"
+    },
+    {
+      "id": "bra_line",
+      "type": "text",
+      "label": "Ingreso · Línea(s) de la BRA (12, 12-14 o 12, 15)",
+      "required": false,
+      "mapping": "bra_linea"
+    },
+    {
       "id": "field_reference",
       "type": "text",
       "label": "Ingreso · Referencia de ficha, etiqueta o registro de campo",
@@ -54,6 +68,7 @@
       "required": true,
       "options": [
         "Pozo",
+        "Cuadro",
         "Trinchera",
         "Unidad",
         "Recolección superficial",
@@ -95,6 +110,17 @@
       }
     },
     {
+      "id": "square",
+      "type": "text",
+      "label": "Procedencia · Identificador del cuadro (ej. N40E20)",
+      "required": true,
+      "mapping": "cuadro",
+      "visibleWhen": {
+        "field": "unit_kind",
+        "equals": "Cuadro"
+      }
+    },
+    {
       "id": "other_unit",
       "type": "text",
       "label": "Procedencia · Descripción de la otra unidad",
@@ -103,6 +129,41 @@
         "field": "unit_kind",
         "equals": "Otra unidad"
       }
+    },
+    {
+      "id": "sector",
+      "type": "text",
+      "label": "Procedencia · Sector (si aplica)",
+      "required": false,
+      "mapping": "sector"
+    },
+    {
+      "id": "suboperation",
+      "type": "text",
+      "label": "Procedencia · Suboperación (si aplica)",
+      "required": false,
+      "mapping": "suboperacion"
+    },
+    {
+      "id": "structure",
+      "type": "text",
+      "label": "Procedencia · Estructura (si aplica)",
+      "required": false,
+      "mapping": "estructura"
+    },
+    {
+      "id": "cultural_feature",
+      "type": "text",
+      "label": "Procedencia · Rasgo cultural (si aplica)",
+      "required": false,
+      "mapping": "rasgo_cultural"
+    },
+    {
+      "id": "funerary_feature",
+      "type": "text",
+      "label": "Procedencia · Rasgo funerario (si aplica)",
+      "required": false,
+      "mapping": "rasgo_funerario"
     },
     {
       "id": "context",
@@ -343,6 +404,34 @@
       "type": "number",
       "label": "Descripción · Peso medido del material (g; sin sumar envases)",
       "required": false
+    },
+    {
+      "id": "presente_adobe",
+      "type": "checkbox",
+      "label": "Anexo 3 · Hay (marca) · Adobe",
+      "required": false,
+      "mapping": "presente_adobe"
+    },
+    {
+      "id": "presente_metal",
+      "type": "checkbox",
+      "label": "Anexo 3 · Hay (marca) · Metal",
+      "required": false,
+      "mapping": "presente_metal"
+    },
+    {
+      "id": "presente_loza",
+      "type": "checkbox",
+      "label": "Anexo 3 · Hay (marca) · Loza",
+      "required": false,
+      "mapping": "presente_loza"
+    },
+    {
+      "id": "presente_otros",
+      "type": "text",
+      "label": "Anexo 3 · Otros bienes recolectados (arcilla, suelo, teja…)",
+      "required": false,
+      "mapping": "presente_otros"
     },
     {
       "id": "material_description",

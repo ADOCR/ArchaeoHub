@@ -245,8 +245,11 @@ def depth(row):
 
 
 def provenance(row):
-    parts = (('Op.', 'operacion'), ('Pozo', 'pozo'), ('Trinchera', 'trinchera'), ('Unidad', 'unidad'), ('Contexto', 'contexto'), ('Nivel', 'nivel_std'))
-    return ' · '.join(f'{name} {row[key]}' for name, key in parts if not blank(row.get(key)))
+    from inventory_worker import UNIT_FIELDS, bra_reference
+    parts = (('Op.', 'operacion'), ('Pozo', 'pozo'), ('Trinchera', 'trinchera'), ('Unidad', 'unidad'),
+             *((name, key) for key, _, name, _ in UNIT_FIELDS), ('Contexto', 'contexto'), ('Nivel', 'nivel_std'))
+    found = [f'{name} {row[key]}' for name, key in parts if not blank(row.get(key))]
+    return ' · '.join(found + ([bra_reference(row)] if bra_reference(row) else []))
 
 
 def categories(row):
@@ -258,8 +261,9 @@ def categories(row):
 
 def pending(collection, row, item):
     """Datos que faltan para consultar el registro. Es una ayuda del Hub; no certifica la ficha."""
+    from inventory_worker import UNIT_FIELDS
     missing = []
-    if all(blank(row.get(k)) for k in ('pozo', 'trinchera', 'unidad', 'contexto')):
+    if all(blank(row.get(k)) for k in ('pozo', 'trinchera', 'unidad', 'contexto', *(u[0] for u in UNIT_FIELDS))):
         missing.append('unidad o contexto')
     if blank(row.get('nivel_std')) and item['depth'] is None:
         missing.append('nivel o profundidad')
@@ -336,10 +340,24 @@ def list_records(con, places, values, scope, request):
         if value:
             where.append(f"trim(CAST(json_extract(r.data,'$.{key}') AS TEXT))=?"); args.append(value)
     words = fold(text_of(values, 'query', 'Búsqueda')).split()
-    if words:
+    # «BRA 3/12» busca esa línea exacta de la bitácora; «BRA 3», todo el folio.
+    entry = re.fullmatch(r'bra (?:folio )?(\d+)(?: ?(?:[/:]|,? ?lineas?) ?(\d+))?', ' '.join(words))
+    if entry:
+        from inventory_worker import bra_lines, bra_text
+        def cited(data):
+            row = json.loads(data); folio = bra_text(row.get('bra_folio'))
+            if not folio.isdecimal() or int(folio) != int(entry[1]):
+                return 0
+            return int(entry[2] is None or int(entry[2]) in (bra_lines(row.get('bra_linea')) or ()))
+        con.create_function('cited', 1, cited)
+        where.append('cited(r.data)')
+    elif words:
+        from inventory_worker import UNIT_FIELDS
+        labels_for = (('op. operacion', 'operacion'), ('pozo', 'pozo'), ('nivel', 'nivel_std'),
+                      *((fold(f'{short} {name}'), key) for key, short, name, _ in UNIT_FIELDS))
         def matches(data, container, kind):
             row = json.loads(data); parts = [fold(row[k]) for k in SEARCH_FIELDS if not blank(row.get(k))]
-            for label, key in (('op. operacion', 'operacion'), ('pozo', 'pozo'), ('nivel', 'nivel_std')):
+            for label, key in labels_for:
                 if not blank(row.get(key)):
                     parts.append(label + ' ' + fold(row[key]))
             joined = '\n'.join([*parts, fold(COLLECTION_NAMES.get(kind, kind)), places.searchable(container)])

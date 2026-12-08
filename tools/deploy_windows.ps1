@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$QtRoot=$env:QT_ROOT,
     [string]$PythonExe='',
     [string]$StagingDirectory='',
@@ -168,5 +168,7 @@ ATRIBUCIONES Y CONDICIONES DE TERCEROS
 
 $(Get-Content -LiteralPath (Join-Path $hubRoot 'THIRD_PARTY.md') -Raw -Encoding utf8)
 "@
-$installationNotices | Set-Content -LiteralPath (Join-Path $StagingDirectory 'INSTALLATION_NOTICES.txt') -Encoding utf8BOM
+# UTF-8 con BOM en ambas versiones: «utf8BOM» no existe en Windows PowerShell 5.1, donde «utf8» ya lo incluye.
+$noticeEncoding=if($PSVersionTable.PSVersion.Major -ge 6){'utf8BOM'}else{'utf8'}
+$installationNotices | Set-Content -LiteralPath (Join-Path $StagingDirectory 'INSTALLATION_NOTICES.txt') -Encoding $noticeEncoding
 Write-Output "Staged Hub: $StagingDirectory"

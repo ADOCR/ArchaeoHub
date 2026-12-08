@@ -22,7 +22,7 @@ que completas es la de recolección, en formato AAAA-MM-DD.
 | Bloque | Información |
 |---|---|
 | Ingreso | Responsable, referencia de campo, fecha de recolección, procedencia inmediata y traslado. |
-| Procedencia arqueológica | Operación, tipo de unidad, pozo/trinchera/unidad, contexto, nivel y profundidad desde/hasta en centímetros. |
+| Procedencia arqueológica | Operación, tipo de unidad, pozo/cuadro/trinchera/unidad, sector, suboperación, estructura, rasgos, contexto, nivel y profundidad desde/hasta en centímetros. |
 | Verificación documental | Cotejo con el registro de campo y detalle obligatorio de información pendiente. |
 | Envases | Caja, bolsa grande y bolsita; embalaje y coincidencia de etiquetas. |
 | Cantidades | Total declarado y conteo explícito de arcilla, arcilla cocida, cerámica, indeterminado, lítica, constructivo, muestras y vidrio. |
@@ -30,10 +30,13 @@ que completas es la de recolección, en formato AAAA-MM-DD.
 | Laboratorio y conservación | Intervenciones documentadas, alteraciones observadas, precauciones y comentarios. |
 | Trazabilidad y respaldo | Persona que entrega, responsable del conteo, tres adjuntos opcionales y revisión final. |
 
-Los campos de pozo, trinchera o unidad aparecen según el tipo elegido. Si el
+Los campos de pozo, cuadro, trinchera o unidad aparecen según el tipo elegido. Si el
 embalaje, las etiquetas, la procedencia o la conservación requieren revisión,
 aparece una descripción obligatoria de la incidencia. Registrar observaciones
 no equivale a una evaluación especializada ni prescribe tratamientos.
+
+La ficha también pide, de forma opcional, el folio y la línea o líneas de la Bitácora de
+Rescate Arqueológico (BRA); ver [INVENTORY.md](INVENTORY.md).
 
 ## Regla para cantidades
 
@@ -77,3 +80,9 @@ originales se conservan. Para respaldar todo, usa **Respaldar inventario**.
 Esta ficha está diseñada para material fragmentario. No sustituye fichas
 especializadas de artefactos, restos humanos o colecciones biológicas, ni una
 plantilla oficial de recepción del MNCR. No reclasifica materiales automáticamente.
+
+## Marcas del Anexo 3 (desarrollo posterior a 0.7.1)
+
+La ficha permite anotar la presencia de adobe, metal, loza y «Otros», que el Excel del
+MNCR escribe en su casilla. Cerámica, lítica y vidrio se marcan solos cuando lo contado
+es mayor que cero. Ver [INVENTORY.md](INVENTORY.md).
