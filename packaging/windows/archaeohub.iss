@@ -17,6 +17,12 @@
 #if !FileExists(PayloadDir + "\ArchaeoWorkspace.exe")
   #error Falta ArchaeoWorkspace.exe en PayloadDir.
 #endif
+#if !FileExists(PayloadDir + "\THIRD_PARTY.md")
+  #error Falta THIRD_PARTY.md en PayloadDir.
+#endif
+#if !FileExists(PayloadDir + "\INSTALLATION_NOTICES.txt")
+  #error Falta INSTALLATION_NOTICES.txt en PayloadDir.
+#endif
 
 [Setup]
 AppId={{2EF9EAC5-8708-454B-B6CF-BB0188639B63}
@@ -48,7 +54,7 @@ AllowCancelDuringInstall=yes
 ChangesEnvironment=no
 UsePreviousAppDir=yes
 VersionInfoVersion={#PackageVersion}.0
-LicenseFile={#PayloadDir}\LICENSE
+LicenseFile={#PayloadDir}\INSTALLATION_NOTICES.txt
 
 [Languages]
 Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
@@ -66,10 +72,23 @@ Name: "{group}\Desinstalar ArchaeoHub"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\ArchaeoHub"; Filename: "{app}\ArchaeoHub.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [INI]
-Filename: "{app}\.archaeohub-install.ini"; Section: "Installation"; Key: "ProductId"; String: "ADOCR.ArchaeoHub.Desktop"; Flags: uninsdeleteentry uninsdeletesectionifempty uninsdeletefileifempty
+Filename: "{app}\.archaeohub-install.ini"; Section: "Installation"; Key: "ProductId"; String: "ADOCR.ArchaeoHub.Desktop"; Flags: uninsdeleteentry uninsdeletesectionifempty
 Filename: "{app}\.archaeohub-install.ini"; Section: "Installation"; Key: "Version"; String: "{#PackageVersion}"; Flags: uninsdeleteentry
 
 [Code]
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Marker: String;
+  Size: Int64;
+begin
+  if CurUninstallStep = usPostUninstall then
+  begin
+    Marker := ExpandConstant('{app}\.archaeohub-install.ini');
+    if FileSize64(Marker, Size) and (Size = 0) then
+      DeleteFile(Marker);
+  end;
+end;
+
 function DirectoryIsEmpty(const Directory: String): Boolean;
 var
   Entry: TFindRec;
