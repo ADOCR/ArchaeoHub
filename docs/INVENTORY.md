@@ -105,8 +105,10 @@ Cementerio, Rasgo Funerario, Rasgo Cultural). En la rama de desarrollo posterior
 combinable con los demás (`UNIT_FIELDS` en `inventory_worker.py`), y llena su casilla
 oficial sin agregar ni quitar columnas. Coord. y "Dentro Art. #" siguen vacías. Las
 categorías del Anexo 2 sin casilla propia (Estrato, Piso, Perfil, Relleno, etc.) no
-tienen campo. Un contexto ya guardado no cambia: los campos nuevos sólo lo distinguen
-cuando tienen valor. El resumen por operación, pozo y nivel todavía no separa por
+tienen campo. Los campos nuevos sólo distinguen contextos cuando tienen valor, así que
+los ya guardados sin ellos no cambian. Excepción: un registro importado cuya tabla ya
+traía columnas con esos nombres recibe su contexto propio la próxima vez que laboratorio
+lo modifica. El resumen por operación, pozo y nivel todavía no separa por
 cuadro, y el explorador no filtra por cuadro (sí lo busca como texto).
 
 Esto prepara datos con el formato de columnas verificado contra el manual; no
