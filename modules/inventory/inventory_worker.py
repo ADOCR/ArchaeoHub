@@ -371,13 +371,27 @@ def bra_reference(row):
     if not line:return f'BRA folio {folio}'
     return f"BRA folio {folio}, {'líneas' if '-' in line or ',' in line else 'línea'} {line}"
 def bra_sheet(rows,withdrawn):
-    head=['Folio','Línea(s)','Registro (Hub)','Colección','Número','Operación','Cuadro','Pozo','Nivel','Caja','Bolsa grande','Bolsita','Cantidad original','Situación']
-    keys=['bra_folio','bra_linea','registro','collection_type','numero_especimen','operacion','cuadro','pozo','nivel_std','caja','bolsa_grande','bolsita','cantidad_original']
+    """Tras folio y línea, el orden de cada renglón de la bitácora (procedimiento MNCR, 7.3.4)."""
+    from inventory_explorer import COLLECTION_NAMES,provenance,depth
+    from inventory_labels import day
+    head=['Folio','Línea(s)','Número de bien o muestra','Tipo de material','Descripción breve','Procedencia','Fecha de recolección',
+          'Registro (Hub)','Colección','Caja','Bolsa grande','Bolsita','Cantidad original','Situación']
+    def material(row):
+        kind=text(row.get('collection_type'))
+        if kind!='fragmentaria':return COLLECTION_NAMES.get(kind,kind)
+        # Sólo lo contado como presente; no se deduce el material de la descripción.
+        counted=row.get('desglose_declarado') or row
+        return ', '.join(name for key,name in CATEGORIES.items() if text(counted.get(key)) not in ('','0','0.0'))
+    def line(row):
+        described=[text(row.get(k)) for k in ('clasificacion_especimen','descripcion_especimen')]
+        place=[provenance({**row,'bra_folio':None}),depth(row)]
+        return [row.get('bra_folio'),row.get('bra_linea'),row.get('numero_especimen'),material(row),' · '.join(x for x in described if x),
+                ' · '.join(x for x in place if x),day(row.get('fecha')),row.get('registro'),row.get('collection_type'),
+                row.get('caja'),row.get('bolsa_grande'),row.get('bolsita'),row.get('cantidad_original'),withdrawn.get(row.get('registro'))]
     def order(row):
         folio=bra_text(row.get('bra_folio'));lines=bra_lines(row.get('bra_linea')) or {0}
         return (int(folio) if folio.isdecimal() else 0,folio,min(lines),text(row.get('registro')))
-    found=sorted((r for r in rows if text(r.get('bra_folio'))),key=order)
-    return head,[[r.get(k) for k in keys]+[withdrawn.get(r.get('registro'))] for r in found]
+    return head,[line(r) for r in sorted((r for r in rows if text(r.get('bra_folio'))),key=order)]
 
 def prepare_manual(data):
     row=dict(data);row['registro']=text(row.get('registro')) or 'manual:'+str(uuid.uuid4())

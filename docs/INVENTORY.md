@@ -73,7 +73,11 @@ no forman parte del contexto arqueológico y se corrigen con historial.
 
 El explorador muestra la cita en la procedencia. Buscar `BRA 3/12` encuentra el folio 3,
 línea 12; `BRA 3` encuentra todo el folio 3. Si algún registro cita la BRA, el Excel
-agrega la hoja `Bitácora BRA`, ordenada por folio y línea. Los formularios oficiales del
+agrega la hoja `Bitácora BRA`, ordenada por folio y línea, y tras ellos sigue el orden de cada
+renglón (procedimiento de fiscalización 7.3.4): número de bien o muestra, tipo de material,
+descripción breve, procedencia y fecha de recolección. El tipo de material de la
+fragmentaria son las categorías contadas y en las demás, la colección. Muestra los datos
+actuales: tras un reajuste, el número difiere del escrito a mano. Los formularios oficiales del
 MNCR no cambian (no tienen esa casilla) y las etiquetas tampoco. El Hub no genera
 códigos de lote ni comprueba la cita contra la bitácora física. Los valores que lleguen
 en una tabla importada con esas columnas (`bra_folio`, `bra_linea`) se conservan sin validar.

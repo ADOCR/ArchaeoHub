@@ -84,13 +84,28 @@ class LogbookContracts(unittest.TestCase):
         try:
             sheet = book['Bitácora BRA']
             rows = [dict(zip([c.value for c in sheet[1]], [c.value for c in r])) for r in sheet.iter_rows(min_row=2)]
-            self.assertEqual({(r['Folio'], r['Línea(s)'], r['Cuadro']) for r in rows}, {('3', '12', 'N40E20')})
+            self.assertEqual({(r['Folio'], r['Línea(s)'], r['Procedencia'], r['Tipo de material']) for r in rows}, {('3', '12', 'Op. 1 · Cuadro N40E20', 'Cerámica')})
             self.assertEqual(sorted(r['Caja'] for r in rows), ['2', '3'])
             for form in worker.MNCR_FORMS.values():
                 self.assertEqual([c.value for c in book[form['sheet']][1]], [c for c, _ in form['columns']])
                 self.assertNotIn('Folio', [c.value for c in book[form['sheet']][1]])
         finally:
             book.close()
+
+    def test_sheet_follows_the_order_of_each_logbook_line(self):
+        self.add(bra_folio='1', bra_linea='1', collection_type='artefactos', numero_especimen='7', clasificacion_especimen='Hacha', descripcion_especimen='Completa',
+                 pozo='40', nivel_std='5', fecha='2018-07-28', q_cer='')
+        self.add(bra_folio='1', bra_linea='3', q_cer='4', q_lit='2', q_vidrio='0')
+        out = self.root / 'orden.xlsx'; worker.dispatch({'op': 'export', 'database': str(self.db), 'output': str(out)})
+        from openpyxl import load_workbook
+        book = load_workbook(out)
+        try:
+            rows = [[c.value for c in r] for r in book['Bitácora BRA'].iter_rows()]
+        finally:
+            book.close()
+        self.assertEqual(rows[0][:7], ['Folio', 'Línea(s)', 'Número de bien o muestra', 'Tipo de material', 'Descripción breve', 'Procedencia', 'Fecha de recolección'])
+        self.assertEqual(rows[1][:7], ['1', '1', '7', 'Artefactos', 'Hacha · Completa', 'Op. 1 · Pozo 40 · Nivel 5', '28-07-2018'])
+        self.assertEqual(rows[2][3], 'Cerámica, Lítica')
 
     def test_correction_can_remove_it_and_no_sheet_without_entries(self):
         rid = self.add(bra_folio='3', bra_linea='12')
