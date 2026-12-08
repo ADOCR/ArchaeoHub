@@ -227,9 +227,79 @@
       "mapping": "clasificacion_especimen"
     },
     {
+      "id": "naturaleza_cer",
+      "type": "checkbox",
+      "label": "Anexo 4 · Naturaleza · Cerámica",
+      "required": false,
+      "mapping": "naturaleza_cer"
+    },
+    {
+      "id": "naturaleza_lit",
+      "type": "checkbox",
+      "label": "Anexo 4 · Naturaleza · Lítica",
+      "required": false,
+      "mapping": "naturaleza_lit"
+    },
+    {
+      "id": "naturaleza_concha",
+      "type": "checkbox",
+      "label": "Anexo 4 · Naturaleza · Concha",
+      "required": false,
+      "mapping": "naturaleza_concha"
+    },
+    {
+      "id": "naturaleza_fauna",
+      "type": "checkbox",
+      "label": "Anexo 4 · Naturaleza · Fauna",
+      "required": false,
+      "mapping": "naturaleza_fauna"
+    },
+    {
+      "id": "naturaleza_oro",
+      "type": "checkbox",
+      "label": "Anexo 4 · Naturaleza · Oro",
+      "required": false,
+      "mapping": "naturaleza_oro"
+    },
+    {
+      "id": "naturaleza_cobre",
+      "type": "checkbox",
+      "label": "Anexo 4 · Naturaleza · Cobre",
+      "required": false,
+      "mapping": "naturaleza_cobre"
+    },
+    {
+      "id": "naturaleza_guanin",
+      "type": "checkbox",
+      "label": "Anexo 4 · Naturaleza · Guanín",
+      "required": false,
+      "mapping": "naturaleza_guanin"
+    },
+    {
+      "id": "naturaleza_madera",
+      "type": "checkbox",
+      "label": "Anexo 4 · Naturaleza · Madera",
+      "required": false,
+      "mapping": "naturaleza_madera"
+    },
+    {
+      "id": "naturaleza_vidrio",
+      "type": "checkbox",
+      "label": "Anexo 4 · Naturaleza · Vidrio",
+      "required": false,
+      "mapping": "naturaleza_vidrio"
+    },
+    {
+      "id": "naturaleza_otro",
+      "type": "text",
+      "label": "Anexo 4 · Naturaleza · Otro",
+      "required": false,
+      "mapping": "naturaleza_otro"
+    },
+    {
       "id": "material_notes",
       "type": "textarea",
-      "label": "Anexo 4 · Material y técnica observados (completa las casillas de material del formulario oficial a mano; el Hub no las adivina)",
+      "label": "Anexo 4 · Material y técnica observados (notas; no van al formulario oficial)",
       "required": false
     },
     {

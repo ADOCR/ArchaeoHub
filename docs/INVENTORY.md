@@ -130,13 +130,17 @@ cinco plantillas de ingreso especializado (`resources/form-templates/*-intake.js
 ver [SPECIALIZED_INTAKE_TEMPLATES.md](SPECIALIZED_INTAKE_TEMPLATES.md)), número de
 espécimen, descripción, clasificación, nombre científico/común, sexo, edad
 estimada, peso y radiometría (Sí/No) cuando se capturaron por esa vía. Las
-cantidades por material (Anexo 3: Cer./Lít./Ad./Mt./Vd./Lz./Otros; Anexo 4:
-Naturaleza) y las partes anatómicas de humanos y fauna quedan **vacías a
-propósito**: las categorías propias del Hub (`CATEGORIES`) no corresponden una a
-una con las columnas oficiales -"Arcilla" no es "Adobe", "Material constructivo"
-no es necesariamente "Adobe" tampoco- y el significado de esas casillas -marca de
-presencia o conteo- no se fijó con la certeza que exige no adivinar datos
-institucionales. Vacío no es cero. Una hoja `MNCR -
+casillas de material, naturaleza, partes anatómicas y clase se marcan con `X` por
+presencia (manual 2016, pp.56-57; `inventory_marks.py`), nunca con cantidades. En
+fragmentaria, `Cer.`, `Lít.` y `Vd.` salen de lo contado mayor que cero; adobe, metal,
+loza y «Otros» sólo si se anotaron en la ficha («Arcilla» no se asume adobe). Las demás
+salen de las casillas de la ficha de su colección. Sin marca no significa «ausente».
+`Año` y `Excavación` (dd/mm/aaaa) salen de la fecha de recolección e `Investigador`, del
+arqueólogo a cargo guardado en el inventario. La hoja `MNCR - Por revisar` lista caja,
+fecha, número o marcas faltantes; es una ayuda del Hub, no un requisito oficial, y no
+bloquea nada. Al separar una parte en laboratorio, sus marcas se vuelven a anotar. Las
+fichas ya guardadas dentro de un inventario no ganan las casillas solas.
+Una hoja `MNCR -
 Correspondencia` conecta cada fila exportada con su registro del Hub, fuera de las
 hojas oficiales para no agregarles una columna.
 
@@ -159,7 +163,6 @@ cuadro, y el explorador no filtra por cuadro (sí lo busca como texto).
 Esto prepara datos con el formato de columnas verificado contra el manual; no
 genera una imitación visual de las hojas de cálculo originales del MNCR (bordes,
 combinación de celdas, tipo de letra) ni certifica conformidad de recepción: el
-MNCR revisa y valida cada entrega. Pendiente: las casillas de marca por material y
-por parte anatómica de cada colección, Coordenadas, "Dentro Art. #", la casilla
-"Otro", validación de obligatoriedad y
-revisión por el MNCR.
+MNCR revisa y valida cada entrega. Pendiente: Coordenadas, "Dentro Art. #", la casilla
+"Otro" de la información contextual, las fechas de inventario y análisis, Registrador,
+Analista, Nombre del monumento y la revisión por el MNCR.

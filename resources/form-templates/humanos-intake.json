@@ -228,9 +228,59 @@
       "mapping": "edad_estimada"
     },
     {
+      "id": "parte_craneo",
+      "type": "checkbox",
+      "label": "Anexo 5 · Parte presente · Cráneo",
+      "required": false,
+      "mapping": "parte_craneo"
+    },
+    {
+      "id": "parte_dentales",
+      "type": "checkbox",
+      "label": "Anexo 5 · Parte presente · Dentales",
+      "required": false,
+      "mapping": "parte_dentales"
+    },
+    {
+      "id": "parte_ext_superiores",
+      "type": "checkbox",
+      "label": "Anexo 5 · Parte presente · Extremidades superiores",
+      "required": false,
+      "mapping": "parte_ext_superiores"
+    },
+    {
+      "id": "parte_ext_inferiores",
+      "type": "checkbox",
+      "label": "Anexo 5 · Parte presente · Extremidades inferiores",
+      "required": false,
+      "mapping": "parte_ext_inferiores"
+    },
+    {
+      "id": "parte_toracicos",
+      "type": "checkbox",
+      "label": "Anexo 5 · Parte presente · Huesos torácicos",
+      "required": false,
+      "mapping": "parte_toracicos"
+    },
+    {
+      "id": "parte_vertebras",
+      "type": "checkbox",
+      "label": "Anexo 5 · Parte presente · Vértebras",
+      "required": false,
+      "mapping": "parte_vertebras"
+    },
+    {
+      "id": "parte_pelvico",
+      "type": "checkbox",
+      "label": "Anexo 5 · Parte presente · Cinturón pélvico",
+      "required": false,
+      "mapping": "parte_pelvico"
+    },
+    {
       "id": "anatomy_notes",
       "type": "textarea",
-      "label": "Anexo 5 · Partes anatómicas presentes y su estado (completa las casillas óseas del formulario oficial a mano; el Hub no las adivina)",
+      "label": "Anexo 5 · Observaciones de partes anatómicas y estado («N.I.» si no se identifica)",
+      "mapping": "observaciones_partes",
       "required": true
     },
     {

@@ -14,6 +14,8 @@ import uuid
 from xml.sax.saxutils import escape
 
 FIELD_TYPES = ('text', 'textarea', 'email', 'number', 'select', 'radio', 'checkbox', 'file')
+from inventory_marks import CHECKS, KEYS
+
 MAPPINGS = ('operacion', 'pozo', 'contexto', 'trinchera', 'unidad', 'nivel_std',
             'prof_desde_cm', 'prof_hasta_cm', 'caja', 'bolsa_grande', 'bolsita',
             'fecha', 'cantidad_original', 'comentarios_laboratorio', 'q_arc',
@@ -30,7 +32,9 @@ MAPPINGS = ('operacion', 'pozo', 'contexto', 'trinchera', 'unidad', 'nivel_std',
             'cuadro', 'estructura', 'monticulo', 'basamento', 'basurero', 'conchero',
             'fogon', 'hornilla', 'cementerio', 'rasgo_funerario', 'rasgo_cultural',
             # Referencia a la Bitácora de Rescate Arqueológico.
-            'bra_folio', 'bra_linea')
+            'bra_folio', 'bra_linea',
+            # Casillas de marca de los anexos (ver inventory_marks.py).
+            *KEYS)
 MAX_FILE = 10 * 1024 * 1024
 
 
@@ -104,7 +108,7 @@ def validate_schema(schema):
                 raise ValueError('No repitas opciones.')
         mapping = source.get('mapping', '')
         if mapping:
-            if mapping not in MAPPINGS or mapping in mappings or kind in ('file', 'checkbox'):
+            if mapping not in MAPPINGS or mapping in mappings or kind == 'file' or (kind == 'checkbox') != (mapping in CHECKS):
                 raise ValueError('Vinculación de inventario inválida o repetida.')
             if mapping == 'collection_type':
                 from inventory_worker import COLLECTIONS

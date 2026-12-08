@@ -220,9 +220,107 @@
       "mapping": "nombre_comun"
     },
     {
+      "id": "parte_craneo",
+      "type": "checkbox",
+      "label": "Anexo 6 · Parte presente · Cráneo",
+      "required": false,
+      "mapping": "parte_craneo"
+    },
+    {
+      "id": "parte_dentales",
+      "type": "checkbox",
+      "label": "Anexo 6 · Parte presente · Dentales",
+      "required": false,
+      "mapping": "parte_dentales"
+    },
+    {
+      "id": "parte_ext_superiores",
+      "type": "checkbox",
+      "label": "Anexo 6 · Parte presente · Extremidades superiores",
+      "required": false,
+      "mapping": "parte_ext_superiores"
+    },
+    {
+      "id": "parte_ext_inferiores",
+      "type": "checkbox",
+      "label": "Anexo 6 · Parte presente · Extremidades inferiores",
+      "required": false,
+      "mapping": "parte_ext_inferiores"
+    },
+    {
+      "id": "parte_toracicos",
+      "type": "checkbox",
+      "label": "Anexo 6 · Parte presente · Huesos torácicos",
+      "required": false,
+      "mapping": "parte_toracicos"
+    },
+    {
+      "id": "parte_vertebras",
+      "type": "checkbox",
+      "label": "Anexo 6 · Parte presente · Vértebras",
+      "required": false,
+      "mapping": "parte_vertebras"
+    },
+    {
+      "id": "parte_pelvico",
+      "type": "checkbox",
+      "label": "Anexo 6 · Parte presente · Cinturón pélvico",
+      "required": false,
+      "mapping": "parte_pelvico"
+    },
+    {
+      "id": "parte_otras",
+      "type": "text",
+      "label": "Anexo 6 · Otras partes anatómicas",
+      "required": false,
+      "mapping": "parte_otras"
+    },
+    {
+      "id": "clase_pez",
+      "type": "checkbox",
+      "label": "Anexo 6 · Clase · Pez",
+      "required": false,
+      "mapping": "clase_pez"
+    },
+    {
+      "id": "clase_anfibio",
+      "type": "checkbox",
+      "label": "Anexo 6 · Clase · Anfibio",
+      "required": false,
+      "mapping": "clase_anfibio"
+    },
+    {
+      "id": "clase_reptil",
+      "type": "checkbox",
+      "label": "Anexo 6 · Clase · Reptil",
+      "required": false,
+      "mapping": "clase_reptil"
+    },
+    {
+      "id": "clase_ave",
+      "type": "checkbox",
+      "label": "Anexo 6 · Clase · Ave",
+      "required": false,
+      "mapping": "clase_ave"
+    },
+    {
+      "id": "clase_mamifero",
+      "type": "checkbox",
+      "label": "Anexo 6 · Clase · Mamífero",
+      "required": false,
+      "mapping": "clase_mamifero"
+    },
+    {
+      "id": "fauna_concha",
+      "type": "checkbox",
+      "label": "Anexo 6 · Concha (malacológicos)",
+      "required": false,
+      "mapping": "fauna_concha"
+    },
+    {
       "id": "taxon_notes",
       "type": "textarea",
-      "label": "Anexo 6 · Clase/grupo taxonómico y partes anatómicas presentes (completa las casillas del formulario oficial a mano; el Hub no las adivina)",
+      "label": "Anexo 6 · Notas de grupo taxonómico y partes (no van al formulario oficial)",
       "required": true
     },
     {

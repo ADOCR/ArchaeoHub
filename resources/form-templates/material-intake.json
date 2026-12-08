@@ -406,6 +406,34 @@
       "required": false
     },
     {
+      "id": "presente_adobe",
+      "type": "checkbox",
+      "label": "Anexo 3 · Hay (marca) · Adobe",
+      "required": false,
+      "mapping": "presente_adobe"
+    },
+    {
+      "id": "presente_metal",
+      "type": "checkbox",
+      "label": "Anexo 3 · Hay (marca) · Metal",
+      "required": false,
+      "mapping": "presente_metal"
+    },
+    {
+      "id": "presente_loza",
+      "type": "checkbox",
+      "label": "Anexo 3 · Hay (marca) · Loza",
+      "required": false,
+      "mapping": "presente_loza"
+    },
+    {
+      "id": "presente_otros",
+      "type": "text",
+      "label": "Anexo 3 · Otros bienes recolectados (arcilla, suelo, teja…)",
+      "required": false,
+      "mapping": "presente_otros"
+    },
+    {
       "id": "material_description",
       "type": "textarea",
       "label": "Descripción · Contenido, características observables y observaciones del conjunto",

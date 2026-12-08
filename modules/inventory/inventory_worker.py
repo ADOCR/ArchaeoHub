@@ -132,6 +132,12 @@ def mncr_value(field,row,metadata):
     # (ver MNCR_FORMS); el resto queda None y safe_cell lo deja vacío.
     if field is None:return None
     if field=='project':return metadata.get('project')
+    if field=='investigator':return metadata.get('investigator') or None
+    if field in ('anio','fecha_excavacion'):
+        # El manual (p.56) pide las fechas como dd/mm/aaaa.
+        try:found=date.fromisoformat(text(row.get('fecha')))
+        except ValueError:return None
+        return found.year if field=='anio' else found.strftime('%d/%m/%Y')
     if field=='site':return metadata.get('site')
     if field=='profundidad':
         desde,hasta=row.get('prof_desde_cm'),row.get('prof_hasta_cm')
@@ -142,7 +148,15 @@ def mncr_value(field,row,metadata):
     if field=='radiometria_no':return 'X' if row.get('radiometria')=='No' else None
     return row.get(field)
 def mncr_row(collection,row,metadata):
-    return [mncr_value(field,row,metadata) for _,field in MNCR_FORMS[collection]['columns']]
+    from inventory_marks import columns,value
+    mark=columns(collection);common={'Año':'anio','Excavación':'fecha_excavacion','Investigador':'investigator'}
+    result=[];seen=set()
+    for name,field in MNCR_FORMS[collection]['columns']:
+        # La primera «Otro» es de la información contextual; la de marcas es la que va después.
+        again=name in seen;seen.add(name)
+        if field is None and name in mark and (name!='Otro' or again):result.append(value(row,mark[name]))
+        else:result.append(mncr_value(field or common.get(name),row,metadata))
+    return result
 MAX_ROWS = 100000
 
 def stamp(): return datetime.now(timezone.utc).isoformat()
@@ -406,6 +420,8 @@ def prepare_manual(data):
         value=text(row.pop(k,None))
         if value:row[k]=value
     bra_check(row)
+    from inventory_marks import clean
+    clean(row)
     for k in CATEGORIES:row[k]=count(row.get(k),CATEGORIES[k])
     original=count(row.get('cantidad_original'));values=[v for k,v in row.items() if k in CATEGORIES and v is not None]
     described=sum(values) if values else None
@@ -472,6 +488,8 @@ def export(request):
         stale=stale_weights(con)-set(withdrawn)
         from inventory_numbers import export_sheets as number_sheets
         renumbered=number_sheets(con)
+        from inventory_labels import settings_of
+        investigator=settings_of(con)['investigator']
     if not rows:raise ValueError('No hay registros para exportar.')
     headers=list(dict.fromkeys(k for row in rows for k in row));stats=statistics(rows)
     # Reserva exclusiva de salida y archivo temporal propio: la cancelación o el error sólo elimina nuestra reserva.
@@ -506,9 +524,13 @@ def export(request):
                 # Lo que salió o no está en el laboratorio no se prepara para entregar.
                 matching=[r for r in rows if r.get('collection_type')==collection and r.get('registro') not in withdrawn]
                 head=[c for c,_ in form['columns']]
-                sheet(form['sheet'],head,[mncr_row(collection,{**r,'peso_g':None} if r.get('registro') in stale else r,metadata) for r in matching])
+                sheet(form['sheet'],head,[mncr_row(collection,{**r,'peso_g':None} if r.get('registro') in stale else r,{**metadata,'investigator':investigator}) for r in matching])
             correspondencia=[[r.get('registro'),r.get('collection_type')] for r in rows if r.get('collection_type') in MNCR_FORMS and r.get('registro') not in withdrawn]
             sheet('MNCR - Correspondencia',['Registro (Hub)','Colección'],correspondencia)
+            from inventory_marks import missing
+            review=[[r.get('registro'),r.get('collection_type'),', '.join(found)] for r in rows
+                    if r.get('collection_type') in MNCR_FORMS and r.get('registro') not in withdrawn and (found:=missing(r))]
+            if review:sheet('MNCR - Por revisar',['Registro (Hub)','Colección','Conviene completar'],review)
             bra_head,bra_rows=bra_sheet(rows,withdrawn)
             # Hoja propia del Hub: los formularios oficiales no admiten columnas nuevas.
             if bra_rows:sheet('Bitácora BRA',bra_head,bra_rows)
@@ -520,7 +542,7 @@ def export(request):
             sheet('MNCR - Notas',['Aviso'],[
                 ['Columnas transcritas de Manual de normas y procedimientos para el tratamiento y el manejo de las colecciones arqueológicas con contexto, MNCR 2016, Anexos 3-8, en el mismo orden. El manual (p.55) prohíbe quitar o agregar columnas: no las alteres antes de entregar.'],
                 ['Sólo se completan automáticamente los campos que el Hub registra sin ambigüedad (operación y demás tipos de unidad del Anexo 2, nivel, profundidad, caja, proyecto, código de sitio, observaciones de laboratorio). Todo lo demás queda en blanco a propósito: vacío no es cero, y el Hub no inventa cantidades ni reclasifica materiales (ver docs/INVENTORY.md).'],
-                ['Las cantidades por material (Cer./Lít./Ad./Mt./Vd./Lz./Otros y la fila Naturaleza) no se completan solas: las categorías del Hub no corresponden una a una con las columnas oficiales del MNCR.'],
+                ['Las casillas de material, naturaleza, partes anatómicas y clase se marcan con X por presencia (pp.56-57). En fragmentaria, Cer./Lít./Vd. salen también de lo contado; las demás sólo si alguien las marcó. "MNCR - Por revisar" avisa lo que falta; no es un requisito oficial.'],
                 ['"MNCR - Correspondencia" conecta cada fila con su registro del Hub para revisarla; esa hoja no es parte del formulario oficial.'],
                 ['Esto prepara datos; no certifica conformidad ni recepción. El MNCR revisa y valida cada entrega.']])
             book.save(temp);book.close()

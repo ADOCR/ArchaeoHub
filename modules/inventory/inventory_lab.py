@@ -540,6 +540,10 @@ def split(con, values):
     child = {**raw, **state(con, rid)[0], **{k: counts.get(k) for k in CATEGORIES}, 'cantidad_original': quantity if keep_total else None,
              'peso_g': weight, **packing_of(parts), 'collection_type': collection, 'numero_especimen': text_of(values, 'number', 'Número propio', 100) or None}
     child.pop('registro', None); child.pop('duplicado_de', None)
+    # Las marcas describen el conjunto original; la parte separada se vuelve a marcar.
+    from inventory_marks import KEYS
+    for key in KEYS:
+        child.pop(key, None)
     detail = {'before': [snapshot_of(con, rid)], 'to': named(parts)}
     if left:
         override(con, rid, left)
