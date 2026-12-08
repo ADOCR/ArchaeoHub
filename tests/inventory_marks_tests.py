@@ -71,6 +71,20 @@ class MarkContracts(unittest.TestCase):
         self.assertEqual(self.cells('humanos', 'Cráneo', 'Dentales', 'Observaciones (partes anatómicas)'), ['X', None, 'N.I.'])
         self.assertEqual(self.cells('fauna', 'Vértebras', 'Pez', 'Ave', 'Concha', 'Otros (partes anatómicas)'), ['X', 'X', None, None, 'Aleta'])
 
+    def test_every_mark_has_a_real_official_column(self):
+        # Un nombre mal escrito dejaría la casilla en blanco sin avisar.
+        every = {key: True for key in marks.CHECKS}
+        every.update({key: 'texto ' + key for key in marks.TEXTS})
+        every.update(q_cer='1', q_lit='1', q_vidrio='1')
+        for collection in ('fragmentaria', 'artefactos', 'humanos', 'fauna'):
+            self.add(collection, **every)
+            head, row = self.official(collection)
+            for column, key in marks.columns(collection).items():
+                with self.subTest(collection=collection, column=column):
+                    self.assertIn(column, head)
+                    expected = 'X' if key in marks.CHECKS or key in marks.COUNTED else 'texto ' + key
+                    self.assertEqual(self.cells(collection, column), [expected])
+
     def test_investigator_comes_from_the_inventory(self):
         self.add(q_cer='1'); self.assertEqual(self.cells('fragmentaria', 'Investigador'), [None])
         self.call('lab.responsible', responsible='Persona QA')

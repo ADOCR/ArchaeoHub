@@ -80,3 +80,9 @@ originales se conservan. Para respaldar todo, usa **Respaldar inventario**.
 Esta ficha está diseñada para material fragmentario. No sustituye fichas
 especializadas de artefactos, restos humanos o colecciones biológicas, ni una
 plantilla oficial de recepción del MNCR. No reclasifica materiales automáticamente.
+
+## Marcas del Anexo 3 (desarrollo posterior a 0.7.1)
+
+La ficha permite anotar la presencia de adobe, metal, loza y «Otros», que el Excel del
+MNCR escribe en su casilla. Cerámica, lítica y vidrio se marcan solos cuando lo contado
+es mayor que cero. Ver [INVENTORY.md](INVENTORY.md).

@@ -58,11 +58,9 @@ UNIT_FIELDS = (
 # valor cuando se puede llenar sin ambigüedad: un nombre de campo del Hub
 # (fila o metadata, ver mncr_value), o None cuando el Hub no tiene un dato
 # equivalente y la celda debe quedar vacía para completarse a mano en Excel.
-# Las columnas de conteo por material NO se llenan automáticamente: las
-# categorías propias del Hub (CATEGORIES) no corresponden una a una con las
-# columnas oficiales (p. ej. "Arcilla" y "Material constructivo" no son
-# "Adobe"); adivinar esa correspondencia podría desplazar cantidades a la
-# categoría oficial equivocada. Vacío no es cero (ver docs/INVENTORY.md).
+# Las columnas de material, naturaleza, partes y clase se marcan con X por
+# presencia y nunca reciben cantidades (ver inventory_marks.py y
+# docs/INVENTORY.md). Sin marca no es «no hay».
 _CONTEXTUAL = [
     ('Coord.',None),('Sc.','sector'),('Pc.','parcela'),('C.','canal'),('Op.','operacion'),
     ('Subop.','suboperacion'),('Sd.','sondeo'),('Pt.','punteo'),('Pz.','pozo'),
