@@ -181,6 +181,7 @@ ColumnLayout {
                     Label { text: qsTr("Datos y adjuntos se guardan en este inventario local. Máximo 10 MiB por archivo y 20 MiB por respuesta. Las cantidades vacías no se convierten en cero."); color: Theme.muted; font.pixelSize: Theme.caption; wrapMode: Text.Wrap; Layout.fillWidth: true }
                 }
             }
+            Label { visible: root.selectedForm.slug==="ingreso-artefactos-v1"&&!!inventory.state.nextArtifact; text: qsTr("Siguiente número de artefacto de la serie del sitio: %1").arg(inventory.state.nextArtifact||""); color: Theme.accent; wrapMode: Text.Wrap; Layout.fillWidth: true }
             ActionButton { text: root.editingResponse?qsTr("Guardar corrección"):qsTr("Guardar respuesta"); variant: "primary"; enabled: !!root.selectedForm.id&&!root.selectedForm.archived&&!inventory.busy; onClicked: root.saveAnswers() }
         }
         ColumnLayout {

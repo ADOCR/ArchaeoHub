@@ -135,6 +135,7 @@ int main(int argc,char **argv){
     parser.addOption({"inventory-explore","Locate this text during isolated UI verification","text"});parser.addOption({"inventory-explore-flow","Navigate, filter, correct and return during isolated UI verification"});parser.addOption({"inventory-lab","Open laboratory on the located item during isolated UI verification","action"});parser.addOption({"inventory-capture","Open the capture editor of the located material during isolated UI verification","method"});parser.addOption({"inventory-explore-photo","Open the first photo of the located material during isolated UI verification"});
     parser.addOption({"inventory-label-dialog","Show the MNCR label dialog during isolated UI verification","style"});
     parser.addOption({"inventory-chooser","Show the collection chooser during isolated UI verification"});parser.addOption({"inventory-collection","Open a built-in intake form during isolated UI verification","slug"});
+    parser.addOption({"inventory-numbers","Show the artifact numbering dialog during isolated UI verification","preview-first"});
     parser.addOption({"inventory-forms","Show inventory form templates during isolated UI verification"});
     parser.addOption({"inventory-labels","Show inventory labels during isolated UI verification"});
     parser.addOption({"inventory-form-editor","Show the inventory field editor during isolated UI verification"});
@@ -393,6 +394,15 @@ int main(int argc,char **argv){
         });
         if(parser.isSet("inventory-open"))QTimer::singleShot(100,&app,[&]{inventory.open(QUrl::fromLocalFile(parser.value("inventory-open")));});
         if(parser.isSet("inventory-entry"))QTimer::singleShot(300,&app,[&]{if(auto page=window->findChild<QObject*>("inventoryWorkspace"))QMetaObject::invokeMethod(page,"openEntry");});
+        if(parser.isSet("inventory-numbers")){
+            auto step=std::make_shared<int>(0);
+            QObject::connect(&inventory,&inventory::InventoryController::completed,&app,[&,step](bool ok){
+                if(!ok||!inventory.opened())return;
+                if(*step==0){*step=1;if(auto page=window->findChild<QObject*>("inventoryWorkspace"))QMetaObject::invokeMethod(page,"openNumbers");}
+                else if(*step==1&&inventory.operation()=="numbers.open"){*step=2;if(auto field=window->findChild<QObject*>("numbersNewFirst"))field->setProperty("text",parser.value("inventory-numbers"));
+                    inventory.executeForm("numbers.preview",{{"first",parser.value("inventory-numbers")}});}
+            });
+        }
         if(parser.isSet("inventory-chooser"))QTimer::singleShot(300,&app,[&]{if(auto page=window->findChild<QObject*>("inventoryWorkspace"))QMetaObject::invokeMethod(page,"openChooser");});
         if(parser.isSet("inventory-collection")){
             auto started=std::make_shared<bool>(false);

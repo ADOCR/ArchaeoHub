@@ -155,6 +155,8 @@ ColumnLayout {
                     Qt.callLater(root.load)
                 }
             }else if(ok&&root.waitingOpen)Qt.callLater(root.load)
+            // Un reajuste agrega un paso a la bitácora: se vuelve a leer al abrir esta pestaña.
+            if(ok&&inventory.operation==="numbers.shift")root.lab=({})
         }
     }
 
@@ -226,7 +228,7 @@ ColumnLayout {
                     CheckBox { id: partOnly; visible: root.canPart; text: qsTr("Sólo una parte del material marcado") }
                     Field { visible: root.action==="split"||root.action==="reclassify"; name: root.action==="split"?qsTr("Colección de la parte separada"):qsTr("Nueva colección")
                         ComboBox { id: collectionBox; Layout.fillWidth: true; model: root.collectionNames; Accessible.name: qsTr("Colección") }
-                        AppField { id: number; Layout.fillWidth: true; placeholderText: qsTr("Número propio, si lo tiene"); Accessible.name: qsTr("Número propio") }
+                        AppField { id: number; Layout.fillWidth: true; placeholderText: collectionBox.currentIndex===2&&inventory.state.nextArtifact?qsTr("Número propio (siguiente de la serie: %1)").arg(inventory.state.nextArtifact):qsTr("Número propio, si lo tiene"); Accessible.name: qsTr("Número propio") }
                     }
                     Caption { visible: root.amounts; text: root.action==="recount"?qsTr("Escribe sólo lo que contaste o pesaste."):qsTr("Si no se contó, deja las cantidades vacías.") }
                     GridLayout { visible: root.amounts&&!!root.one&&(root.action==="recount"?root.one.collection==="fragmentaria":root.one.categories.length>0); Layout.fillWidth: true; columns: 2; columnSpacing: 8

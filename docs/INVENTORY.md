@@ -78,6 +78,30 @@ MNCR no cambian (no tienen esa casilla) y las etiquetas tampoco. El Hub no gener
 códigos de lote ni comprueba la cita contra la bitácora física. Los valores que lleguen
 en una tabla importada con esas columnas (`bra_folio`, `bra_linea`) se conservan sin validar.
 
+## Número de artefacto del sitio
+
+En la rama de desarrollo posterior a 0.7.1, **N.º de artefacto…** guarda el número inicial
+que entrega el MNCR (manual 2016, p.33, norma 5) y cómo se recibió. Cada inventario es de un
+sitio. Aplica sólo a la colección Artefactos; las demás conservan su numeración propia. Sin
+serie guardada todo funciona como antes.
+
+Con la serie activa, un número nuevo o cambiado debe ser un entero desde el inicial que no
+tenga otro artefacto. Se comprueba en las fichas, las correcciones y los pasos de laboratorio;
+no se propone de nuevo un número ya usado, aunque se pueden usar a mano los saltos libres.
+Guardar la serie otra vez recalcula el siguiente desde lo que hay (útil tras un error de
+tecleo). Lo ya guardado y lo importado no se rechaza ni se cambia; la pantalla informa los
+repetidos, los que no son enteros y los anteriores al inicio. El número no se llena solo.
+
+**Reajuste antes de una entrega:** corre toda la serie lo mismo para que empiece en otro
+número y conserva los saltos. Muestra la lista antes de aplicar y se detiene si algún número
+chocaría. No cambian lo entregado, apartado o descartado, lo importado ni lo que no tiene
+número entero. Queda en la bitácora de laboratorio (se puede deshacer) y en la hoja
+`Numeración - Reajustes` del Excel. Las respuestas de ficha conservan lo ingresado. Los QR no
+cambian; las marcas en las piezas, las etiquetas impresas y los nombres de fotos o carpetas
+fuera del programa hay que revisarlos a mano.
+
+La app no fusiona inventarios de dos equipos: cada uno reajusta el suyo.
+
 ## MNCR
 
 Manual: *Manual de normas y procedimientos para el tratamiento y el manejo de las

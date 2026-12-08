@@ -31,6 +31,7 @@ ColumnLayout {
     function openExplorer(code){formsDialog.open();formsView.showExplorer(code||"")}
     function showRecord(id,row){detailDialog.record=id;detailDialog.info=({});detail.text=JSON.stringify(row,null,2);detailDialog.open();inventory.executeForm("forms.record",{record:id})}
     function openForms(){formsDialog.open();inventory.executeForm("forms.open",{})}
+    function openNumbers(){numbersDialog.open();numbersView.load()}
     RowLayout { Layout.fillWidth: true
         Symbol { name: "tools"; tint: Theme.accent }
         Label { text: qsTr("Inventario de materiales"); color: Theme.ink; font.pixelSize: Theme.h1; font.weight: Font.DemiBold; Layout.fillWidth: true }
@@ -44,6 +45,7 @@ ColumnLayout {
             ActionButton { text: qsTr("Exportar…"); enabled: inventory.opened&&!inventory.busy; onClicked: exportFile.open() }
             ActionButton { text: qsTr("Localizar y explorar…"); symbol: "search"; enabled: inventory.opened; onClicked: page.openExplorer("") }
             ActionButton { text: qsTr("Formularios y QR…"); enabled: inventory.opened&&!inventory.busy; onClicked: page.openForms() }
+            ActionButton { text: qsTr("N.º de artefacto…"); enabled: inventory.opened&&!inventory.busy; onClicked: page.openNumbers() }
             ActionButton { text: qsTr("Cancelar"); visible: inventory.busy; onClicked: inventory.cancel() }
         }
     }
@@ -91,6 +93,9 @@ ColumnLayout {
     FileDialog { id: exportFile; title: qsTr("Exportar sin reemplazar archivos"); fileMode: FileDialog.SaveFile; nameFilters: [qsTr("Excel (*.xlsx)"),qsTr("CSV (*.csv)")]; defaultSuffix: selectedNameFilter.index===0?"xlsx":"csv"; onAccepted: inventory.exportFile(selectedFile) }
     Dialog { id: formsDialog; title: qsTr("Formularios y etiquetas del inventario"); modal: true; anchors.centerIn: Overlay.overlay; width: Math.min(1160,page.width); height: Math.min(780,page.height); standardButtons: Dialog.Close
         contentItem: InventoryForms { id: formsView; onRecordRequested: (record,row) => page.showRecord(record,row) }
+    }
+    Dialog { id: numbersDialog; title: qsTr("Número de artefacto del sitio"); modal: true; anchors.centerIn: Overlay.overlay; width: Math.min(700,page.width); height: Math.min(720,page.height); standardButtons: Dialog.Close
+        contentItem: InventoryNumbers { id: numbersView }
     }
     Dialog { id: chooserDialog; objectName: "inventoryChooser"; title: qsTr("¿Qué vas a ingresar?"); modal: true; anchors.centerIn: Overlay.overlay; width: Math.min(700,page.width); height: Math.min(implicitHeight,page.height); standardButtons: Dialog.Cancel
         contentItem: ScrollView { id: chooserScroll; clip: true; contentWidth: availableWidth

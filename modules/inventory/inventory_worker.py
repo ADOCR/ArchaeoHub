@@ -234,6 +234,10 @@ def place(con,data,source_id=None):
     return context_id,parent,collection
 def put_record(con,data,raw,source_id=None,revision=1):
     context_id,parent,collection=place(con,data,source_id);rid=text(data.get('registro'))
+    from inventory_numbers import check,issued,parse,written
+    # Lo importado se conserva tal cual; sólo avanza el siguiente número propuesto.
+    if source_id is None:check(con,rid,data)
+    elif collection=='artefactos':issued(con,parse(written(data)))
     con.execute('INSERT INTO records VALUES(?,?,?,?,?,?,?,?)',(rid,context_id,parent,source_id,collection,dumps(data),dumps(raw),revision))
     put_materials(con,rid,data)
     con.execute('INSERT INTO audit(record_id,action,at,after_data) VALUES(?,?,?,?)',(rid,'import' if source_id else 'create',stamp(),dumps(data)))
@@ -251,6 +255,8 @@ def update_manual(con,rid,changes):
     raw={**original,**{k:v for k,v in changes.items() if k not in current}};raw.pop('registro',None)
     data=prepare_manual({**raw,**current,'registro':rid})
     context,container,collection=place(con,data)
+    from inventory_numbers import check
+    check(con,rid,data,json.loads(row[0]))
     con.execute('UPDATE records SET context_id=?,container_id=?,collection=?,data=?,raw_data=?,revision=? WHERE id=?',(context,container,collection,dumps(data),dumps(raw),row[3]+1,rid))
     con.execute('DELETE FROM materials WHERE record_id=?',(rid,));put_materials(con,rid,data)
     con.execute('INSERT INTO audit(record_id,action,at,before_data,after_data) VALUES(?,?,?,?,?)',(rid,'update',stamp(),row[0],dumps(data)))
@@ -424,11 +430,15 @@ def snapshot(request):
         rows=[json.loads(x[0]) for x in con.execute('SELECT data FROM records ORDER BY rowid')]
         metadata={k:json.loads(v) for k,v in con.execute('SELECT key,value FROM metadata')}
         containers={kind:n for kind,n in con.execute('WITH RECURSIVE used(id) AS (SELECT container_id FROM records WHERE container_id IS NOT NULL UNION SELECT c.parent_id FROM containers c JOIN used u ON c.id=u.id WHERE c.parent_id IS NOT NULL) SELECT kind,COUNT(*) FROM containers WHERE id IN (SELECT id FROM used) GROUP BY kind')}
-    stats=statistics(rows);query=text(request.get('query')).casefold();pending=request.get('pendingOnly',False)
+    stats=statistics(rows);numbering=None
+    if metadata.get('artifact_numbering'):
+        from inventory_numbers import next_number
+        with database(request['database']) as con:numbering=next_number(con)
+    query=text(request.get('query')).casefold();pending=request.get('pendingOnly',False)
     shown=[r for r in rows if (not query or query in dumps(r).casefold()) and (not pending or not usable(r))]
     page=max(0,int(request.get('page',0)));page_size=100
     return {'database':request['database'],'metadata':metadata,'stats':stats,'containers':containers,'rows':shown[page*page_size:(page+1)*page_size],
-            'filtered':len(shown),'page':page,'pages':max(1,math.ceil(len(shown)/page_size))}
+            'filtered':len(shown),'nextArtifact':numbering,'page':page,'pages':max(1,math.ceil(len(shown)/page_size))}
 
 def safe_cell(value):
     if isinstance(value,(dict,list)):return dumps(value)
@@ -446,6 +456,8 @@ def export(request):
         from inventory_captures import export_sheets as capture_sheets
         laboratory=export_sheets(con)+capture_sheets(con,request['database']);withdrawn=not_delivered(con)
         stale=stale_weights(con)-set(withdrawn)
+        from inventory_numbers import export_sheets as number_sheets
+        renumbered=number_sheets(con)
     if not rows:raise ValueError('No hay registros para exportar.')
     headers=list(dict.fromkeys(k for row in rows for k in row));stats=statistics(rows)
     # Reserva exclusiva de salida y archivo temporal propio: la cancelación o el error sólo elimina nuestra reserva.
@@ -486,7 +498,7 @@ def export(request):
             bra_head,bra_rows=bra_sheet(rows,withdrawn)
             # Hoja propia del Hub: los formularios oficiales no admiten columnas nuevas.
             if bra_rows:sheet('Bitácora BRA',bra_head,bra_rows)
-            for name,head,values in laboratory:sheet(name,head,values)
+            for name,head,values in renumbered+laboratory:sheet(name,head,values)
             if withdrawn:sheet('Laboratorio - Fuera',['Registro','Situación'],list(withdrawn.items()))
             # Un peso anterior a una salida parcial no se entrega como vigente.
             stale={r['registro'] for r in rows if r.get('registro') in stale and text(r.get('peso_g'))}
@@ -517,6 +529,10 @@ def dispatch(request):
         from inventory_captures import dispatch as dispatch_captures
         try:return dispatch_captures(request)
         except OSError as exc:raise ValueError('No se pudo leer o copiar un archivo. Revisa que esté disponible y que haya permiso en la carpeta del inventario.') from exc
+    if str(request.get('op','')).startswith('numbers.'):
+        cancelled(request)
+        from inventory_numbers import dispatch as dispatch_numbers
+        return dispatch_numbers(request)
     if str(request.get('op','')).startswith('lab.'):
         cancelled(request)
         from inventory_lab import dispatch as dispatch_lab

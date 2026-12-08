@@ -39,7 +39,7 @@ SITUATIONS = {
 EVENTS = {'move': 'Movimiento', 'split': 'Se separó una parte', 'discard_natural': 'No es material arqueológico',
           'discard_proposed': 'Descarte solicitado', 'discard_authorized': 'Descarte autorizado',
           'discard_rejected': 'Descarte no autorizado', 'discard_executed': 'Descarte realizado',
-          'recount': 'Nuevo conteo', 'reclassify': 'Cambio de clasificación', **{k: v[0] for k, v in SITUATIONS.items()}}
+          'recount': 'Nuevo conteo', 'reclassify': 'Cambio de clasificación', 'renumber': 'Reajuste de números de artefacto', **{k: v[0] for k, v in SITUATIONS.items()}}
 LINKS = {'inside': ('Dentro de', 'Contiene'), 'attached': ('Adherido a', 'Tiene adherido'), 'beside': ('Junto a', 'Junto a'),
          'same': ('Misma muestra o pieza que', 'Misma muestra o pieza que'), 'refit': ('Remonta con', 'Remonta con'),
          'other': ('Asociado con', 'Asociado con')}
@@ -101,7 +101,7 @@ def keep_changes(con, rid, raw, changes):
         raise ValueError('Este registro ya salió del inventario activo. Revierte ese paso en «Laboratorio» antes de corregirlo.')
     for key, current in overrides.items():
         if key in changes and not same(changes[key], raw.get(key)) and not same(changes[key], current):
-            what = 'su envase' if key in PACKING else 'su cantidad o clasificación'
+            what = 'su envase' if key in PACKING else 'su número de artefacto' if key == 'numero_especimen' else 'su cantidad o clasificación'
             raise ValueError(f'En laboratorio ya se cambió {what}. Cámbialo otra vez desde «Laboratorio»; aquí se corrige lo demás.')
     return overrides
 
@@ -581,6 +581,8 @@ def reclassify(con, values):
         changes['numero_especimen'] = number
     detail = {'before': [snapshot_of(con, rid)], 'to': collection}
     override(con, rid, changes)
+    from inventory_numbers import check
+    check(con, rid, json.loads(snapshot_of(con, rid)['data']), data)
     return log(con, values, 'reclassify', finish(con, detail), whole([rid]), True)
 
 
@@ -641,9 +643,25 @@ def revert(con, values):
             con.execute('DELETE FROM materials WHERE record_id=?', (rid,)); put_materials(con, rid, json.loads(before['data']))
             con.execute('INSERT INTO audit(record_id,action,at,before_data,after_data) VALUES(?,?,?,?,?)', (rid, 'laboratory-revert', stamp(), old, before['data']))
         set_state(con, rid, before['overrides'], before['status'], before['parent'])
+    restore_numbers(con, kind, detail, changed)
     con.execute('DELETE FROM lab_containers WHERE event_id=?', (identifier,))
     con.execute('UPDATE lab_events SET reverted=? WHERE id=?', (dumps({'at': stamp(), 'responsible': who, 'reason': reason}), identifier))
     return identifier
+
+
+def restore_numbers(con, kind, detail, changed):
+    """Deshacer no puede dejar dos artefactos con el mismo número."""
+    from inventory_numbers import KEY, LAST, read, store, taken, parse, written, copy_of
+    if not read(con, KEY):
+        return
+    if kind == 'renumber':
+        store(con, KEY, detail['series']); store(con, LAST, detail['last'])
+    # Se comprueba al final: a mitad de camino la serie se cruza consigo misma.
+    for rid, before in changed.items():
+        data = json.loads(before['data'])
+        number = parse(written(data))
+        if before['collection'] == 'artefactos' and number and not copy_of(data):
+            taken(con, number, rid)
 
 
 # --- Asociaciones ------------------------------------------------------------------
