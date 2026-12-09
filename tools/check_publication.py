@@ -18,7 +18,8 @@ BANNED_SUFFIXES = {'.exe','.dll','.so','.dylib','.pdb','.zip','.7z','.dmg','.app
                    '.sqlite','.sqlite3','.db','.ahinv','.xlsx','.xls','.csv','.pdf','.docx','.doc','.traineddata','.whl','.tgz','.tar','.wav','.mp3','.ogg','.mp4',
                    '.pem','.key','.pfx','.p12','.pyc','.log'}
 BINARY_ASSETS = {'.onnx','.png','.ico'}
-ALLOWED_ARTWORK = {'docs/preview.png','resources/app.ico'}
+ALLOWED_ARTWORK = {'resources/app.ico','docs/img/inicio.png','docs/img/inventario.png','docs/img/formularios.png',
+                   'docs/img/documentos.png','docs/img/espacio.png','docs/img/claro.png'}
 PATTERNS = {
     'private-user-path': re.compile(r'[A-Za-z]:[/\\]+Users[/\\]+[^/\\\s]+',re.I),
     'private-workspace-path': re.compile(r'[A-Za-z]:[/\\]+(?:codex|Trabajo|Descargas|OneDrive|Conda|Qgis)(?:[/\\]+|\b)',re.I),
