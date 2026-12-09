@@ -14,6 +14,10 @@ transcripción. Todo se procesa en tu equipo, **sin cuentas, sin servidores y si
 tus datos a ningún lado**.
 
 <p align="center">
+  <a href="https://github.com/ADOCR/ArchaeoHub/releases/tag/release/0.7.1"><img alt="Descargar para Windows" src="https://img.shields.io/badge/Descargar-para%20Windows%20x64-2fb8a4?style=for-the-badge&labelColor=15181e"></a>
+</p>
+
+<p align="center">
   <a href="#empieza-aquí">Empieza aquí</a> ·
   <a href="#cómo-funciona">Cómo funciona</a> ·
   <a href="#qué-incluye">Qué incluye</a> ·
@@ -29,6 +33,7 @@ tus datos a ningún lado**.
 |---|---|
 | Ver qué hace cada herramienta | [Qué incluye](#qué-incluye) |
 | Usar el Espacio arqueológico | [Guía en español](docs/GUIA_ARQUEOLOGICA.md) |
+| Instalarlo en Windows | [Descargar el instalador](https://github.com/ADOCR/ArchaeoHub/releases/tag/release/0.7.1) |
 | Llevar un inventario del MNCR | [Inventario](docs/INVENTORY.md) y [fichas de ingreso](docs/SPECIALIZED_INTAKE_TEMPLATES.md) |
 | Compilarlo tú mismo | [BUILDING.md](BUILDING.md) |
 | Entender cómo está hecho | [Arquitectura](ARCHITECTURE.md) y [módulos](MODULES.md) |
@@ -100,8 +105,9 @@ Capturas reales con datos de demostración inventados.
 
 Las novedades y la verificación están en [la entrega 0.7.1](docs/ENTREGA_0.7.1.md).
 
-Este repositorio contiene fuentes y pruebas. **No incluye** instaladores, fotografías,
-audios, bases arqueológicas ni pesos grandes de IA. Los dos recursos ONNX pequeños de
+Este repositorio contiene fuentes y pruebas. **No incluye** fotografías, audios, bases
+arqueológicas ni pesos grandes de IA. El instalador de Windows se publica aparte, en
+[Releases](https://github.com/ADOCR/ArchaeoHub/releases/tag/release/0.7.1); aún no está firmado y se comprobó con datos sintéticos. Los dos recursos ONNX pequeños de
 preprocesamiento y VAD conservan sus atribuciones MIT en [THIRD_PARTY.md](THIRD_PARTY.md).
 Ollama y los modelos para resúmenes son dependencias locales opcionales; Office a PDF
 requiere LibreOffice local opcional. El OCR en español e inglés y Word binario `.doc` se
