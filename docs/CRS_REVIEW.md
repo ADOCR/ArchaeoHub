@@ -37,7 +37,9 @@ CRTM90 y transformaciones verticales/dinámicas siguen fuera del alcance.
 
 CR-SIRGAS 2019.24 (EPSG:11043) convierte con CR05, CR-SIRGAS 2014.59 y CRTM05. **No hay
 operación disponible sin conexión desde o hacia WGS84** (4326, WGS84/UTM, Web Mercator):
-el programa lo rechaza en vez de aproximar. La base no declara la precisión de esas operaciones.
+el programa lo rechaza en vez de aproximar. La base EPSG sólo publica
+para 2019.24 la transformación hacia 2014.59 (precisión declarada 0,04 m; 0,54 m hasta CR05);
+llegar a WGS84 exigiría encadenar tres transformaciones y PROJ no la propone.
 
 `tools/verify_crs_catalog.py` valida los metadatos de todos los accesos curados,
 meridianos centrales/unidades de las 120 zonas WGS84/UTM, nueve pares regionales
