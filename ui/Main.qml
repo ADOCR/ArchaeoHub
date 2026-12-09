@@ -14,6 +14,8 @@ ApplicationWindow {
     palette.window: Theme.canvas; palette.windowText: Theme.ink; palette.text: Theme.body
     palette.base: Theme.content; palette.button: Theme.surface2; palette.buttonText: Theme.body
     palette.highlight: Theme.accent; palette.highlightedText: Theme.accentText
+    // El estilo Basic dibuja con estos casillas, flechas de listas y deslizadores; sin ellos se pierden en oscuro.
+    palette.mid: Theme.controlBorder; palette.dark: Theme.controlBorder; palette.midlight: Theme.surface3; palette.light: Theme.surface2
     property bool compact: width<1120
     property bool toolsExpanded: true
     property bool closingAfterTasks: false
@@ -49,6 +51,8 @@ ApplicationWindow {
                 }
                 ScrollView {
                     id: navigationView; Layout.fillWidth: true; Layout.fillHeight: true; clip: true; contentWidth: availableWidth
+                    // Si no cabe, la barra queda a la vista: una opción cortada sin aviso parece que no existe.
+                    ScrollBar.vertical.policy: contentHeight > height ? ScrollBar.AlwaysOn : ScrollBar.AsNeeded
                     ColumnLayout { width: navigationView.availableWidth; spacing: 4
                 NavItem { Layout.fillWidth: true; text: qsTr("Inicio"); symbol: "home"; compact: window.compact; selected: hub.route==="home"; onClicked: hub.navigate("home") }
                 NavItem { Layout.fillWidth: true; text: qsTr("Herramientas"); symbol: "tools"; compact: window.compact; selected: hub.route==="tools"; onClicked: { window.toolsExpanded=true; hub.navigate("tools") } }

@@ -7,7 +7,7 @@ Button {
     property string symbol: "tools"
     property bool selected: false
     property bool compact: false
-    implicitHeight: 42
+    implicitHeight: Math.max(36, Math.round(36*Theme.scale))
     leftPadding: 14; rightPadding: 12
     activeFocusOnTab: true
     Accessible.name: text

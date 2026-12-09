@@ -51,7 +51,7 @@ ColumnLayout {
     }
     Label { text: inventory.databasePath || qsTr("Crea un inventario SQLite o carga uno existente. Importa una copia normalizada del trabajo anterior, después de revisar la vista previa."); textFormat: Text.PlainText; wrapMode: Text.Wrap; color: Theme.muted; font.pixelSize: Theme.caption; Layout.fillWidth: true }
     Label { visible: inventory.opened; text: qsTr("%1 registros · %2 analizables · %3 excluidos · %4 duplicados · %5 piezas analizables").arg(page.stats.records||0).arg(page.stats.usable||0).arg(page.stats.excluded||0).arg(page.stats.duplicates||0).arg(page.stats.quantity||0); color: Theme.body; wrapMode: Text.Wrap; Layout.fillWidth: true }
-    Label { visible: inventory.opened; text: qsTr("Envases distintos: %1 cajas · %2 bolsas grandes · %3 bolsitas. Los conteos de material y de envases se mantienen separados.").arg((inventory.state.containers||{}).box||0).arg((inventory.state.containers||{}).large_bag||0).arg((inventory.state.containers||{}).small_bag||0); color: Theme.muted; wrapMode: Text.Wrap; font.pixelSize: Theme.caption; Layout.fillWidth: true }
+    Label { visible: inventory.opened; text: qsTr("Envases distintos — cajas: %1 · bolsas grandes: %2 · bolsitas: %3. Los conteos de material y de envases se mantienen separados.").arg((inventory.state.containers||{}).box||0).arg((inventory.state.containers||{}).large_bag||0).arg((inventory.state.containers||{}).small_bag||0); color: Theme.muted; wrapMode: Text.Wrap; font.pixelSize: Theme.caption; Layout.fillWidth: true }
     Label { text: inventory.message; textFormat: Text.PlainText; color: inventory.error?Theme.error:Theme.body; wrapMode: Text.Wrap; Layout.fillWidth: true; font.pixelSize: Theme.caption }
     ProgressBar { visible: inventory.busy; indeterminate: true; Layout.fillWidth: true; Layout.preferredHeight: 4 }
     RowLayout { visible: inventory.opened; Layout.fillWidth: true
@@ -64,7 +64,7 @@ ColumnLayout {
             contentItem: ColumnLayout { spacing: 3
                 RowLayout { Layout.fillWidth: true
                     Label { text: modelData.registro; textFormat: Text.PlainText; color: Theme.ink; font.weight: Font.DemiBold; Layout.fillWidth: true; elide: Text.ElideRight }
-                    Label { text: modelData.cantidad_analisis===null||modelData.cantidad_analisis===undefined?qsTr("Excluido"):qsTr("%1 unidades").arg(modelData.cantidad_analisis); color: Theme.accent; font.pixelSize: Theme.caption }
+                    Label { text: modelData.cantidad_analisis===null||modelData.cantidad_analisis===undefined?qsTr("Excluido"):Number(modelData.cantidad_analisis)===1?qsTr("1 unidad"):qsTr("%1 unidades").arg(modelData.cantidad_analisis); color: Theme.accent; font.pixelSize: Theme.caption }
                 }
                 Label { text: qsTr("Op. %1 · Pozo %2 · Nivel %3 · Caja %4 / Bolsa %5 / Bolsita %6").arg(modelData.operacion||"—").arg(modelData.pozo||"—").arg(modelData.nivel_std||"—").arg(modelData.caja||"—").arg(modelData.bolsa_grande||"—").arg(modelData.bolsita||"—"); textFormat: Text.PlainText; color: Theme.body; font.pixelSize: Theme.caption; Layout.fillWidth: true; elide: Text.ElideRight }
                 Label { text: modelData.cantidad_estado||""; textFormat: Text.PlainText; color: Theme.muted; font.pixelSize: Theme.caption; Layout.fillWidth: true; elide: Text.ElideRight }

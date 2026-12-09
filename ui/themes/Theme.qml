@@ -14,7 +14,7 @@ QtObject {
     readonly property color surface3: dark ? "#23282E" : "#E8EBEE"
     readonly property color ink: dark ? "#F4F6F8" : "#15171A"
     readonly property color body: dark ? "#CDD2D8" : "#3F444B"
-    readonly property color muted: preferences.highContrast ? body : (dark ? "#949BA4" : "#747B84")
+    readonly property color muted: preferences.highContrast ? body : (dark ? "#949BA4" : "#686E76")
     readonly property color disabled: dark ? "#626A73" : "#A3A8AE"
     readonly property color accent: dark ? "#4ED8C1" : "#0B7F6F"
     readonly property color accentHover: dark ? "#69E2CE" : "#096E61"
@@ -39,9 +39,12 @@ QtObject {
     readonly property color materialBottom: dark ? "#28282D" : "#E8E1D9"
     readonly property color materialHorizon: dark ? "#18262C" : "#E2EAE9"
     readonly property color scrim: Qt.rgba(0,0,0,dark ? .48 : .18)
-    readonly property color success: "#2E9B66"
-    readonly property color warning: "#B97812"
-    readonly property color error: "#C94A4A"
+    // Colores de estado por tema para que el texto alcance 4,5:1 sobre cualquier superficie.
+    readonly property color success: dark ? "#2E9B66" : "#257C51"
+    readonly property color warning: dark ? "#B97812" : "#98630F"
+    readonly property color error: dark ? "#D16464" : "#C53E3E"
+    // Borde de casillas y controles: al menos 3:1 sobre el fondo.
+    readonly property color controlBorder: preferences.highContrast ? body : (dark ? "#6B747E" : "#858C94")
     readonly property int caption: Math.round(12*scale)
     readonly property int bodySize: Math.round(14*scale)
     readonly property int bodyLarge: Math.round(16*scale)
