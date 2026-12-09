@@ -22,7 +22,7 @@ MAPPINGS = ('operacion', 'pozo', 'contexto', 'trinchera', 'unidad', 'nivel_std',
             'q_arc_coc', 'q_cer', 'q_ind', 'q_lit', 'q_const', 'q_muestra', 'q_vidrio',
             # Colección y campos especializados de los seis formularios MNCR (ver
             # MNCR_FORMS en inventory_worker.py): sólo los que el Hub puede capturar
-            # sin ambigüedad; las marcas de material/anatomía siguen fuera de aquí.
+            # sin ambigüedad (las casillas de marca van al final de esta lista).
             'collection_type', 'numero_especimen', 'numero_especimen_lab',
             'numero_individuo', 'sexo', 'edad_estimada', 'descripcion_especimen',
             'clasificacion_especimen', 'nombre_cientifico', 'nombre_comun',
@@ -158,6 +158,28 @@ def save_template(con, values):
         con.execute('INSERT INTO form_templates(id,slug,title,revision,schema_json) VALUES(?,?,?,?,?)', (identifier, schema['slug'], schema['title'], revision, encode(schema)))
     event(con, 'template.save', identifier, {'revision': revision})
     return template(con, identifier)
+
+
+def upgrade(con, values):
+    """Vista previa (o aplicación) de los campos nuevos de la ficha incluida."""
+    from inventory_upgrade import merge
+    form = template(con, limited(values.get('form'), 'Ficha', required=True))
+    included = validate_schema(values.get('schema'))
+    if included['slug'] != form['slug']:
+        raise ValueError('Esa ficha incluida no corresponde a la ficha guardada.')
+    if values.get('revision') != form['revision']:
+        raise ValueError('La plantilla cambió. Recarga antes de actualizar; no se sobrescribió.')
+    result, report = merge(validate_schema(form), included)
+    apply = values.get('apply') is True
+    changes = bool(report['added'] or report['updated'])
+    if not report['blocked'] and changes:
+        validate_schema(result)
+    elif apply:
+        raise ValueError(report['blocked'] or 'La ficha no tiene nada que actualizar.')
+    if apply:
+        save_template(con, {'id': form['id'], 'revision': form['revision'], 'schema': result})
+        event(con, 'template.upgrade', form['id'], {'added': report['added'], 'updated': report['updated']})
+    return {**report, 'form': form['id'], 'revision': form['revision'], 'applied': apply}
 
 
 def read_attachment(path, request):
@@ -563,6 +585,8 @@ def dispatch(request):
         initialize(con); cancelled(request)
         if op == 'forms.save':
             result['savedForm'] = save_template(con, values)
+        elif op == 'forms.upgrade':
+            result['upgrade'] = upgrade(con, values)
         elif op == 'forms.archive':
             form = template(con, values['form']); archived = values.get('archived', True)
             if type(archived) is not bool:

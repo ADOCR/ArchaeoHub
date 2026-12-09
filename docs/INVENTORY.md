@@ -139,7 +139,8 @@ salen de las casillas de la ficha de su colección. Sin marca no significa «aus
 arqueólogo a cargo guardado en el inventario. La hoja `MNCR - Por revisar` lista caja,
 fecha, número o marcas faltantes; es una ayuda del Hub, no un requisito oficial, y no
 bloquea nada. Al separar una parte en laboratorio, sus marcas se vuelven a anotar. Las
-fichas ya guardadas dentro de un inventario no ganan las casillas solas.
+fichas ya guardadas dentro de un inventario no ganan las casillas solas: ver «Actualizar
+una ficha guardada».
 Una hoja `MNCR -
 Correspondencia` conecta cada fila exportada con su registro del Hub, fuera de las
 hojas oficiales para no agregarles una columna.
@@ -166,3 +167,18 @@ combinación de celdas, tipo de letra) ni certifica conformidad de recepción: e
 MNCR revisa y valida cada entrega. Pendiente: Coordenadas, "Dentro Art. #", la casilla
 "Otro" de la información contextual, las fechas de inventario y análisis, Registrador,
 Analista, Nombre del monumento y la revisión por el MNCR.
+
+## Actualizar una ficha guardada
+
+Cuando una ficha incluida gana campos, la copia guardada en un inventario muestra el aviso
+«Ver campos nuevos…». La vista previa lista lo que se agrega, lo que se pone al día y lo
+que no cabe; sólo «Actualizar ficha» escribe, y sube la versión de la plantilla
+(`inventory_upgrade.py`, operación `forms.upgrade`).
+
+- Se agregan campos; no se quita ni reordena ninguno. Un campo incluido que se había
+  borrado a mano vuelve a proponerse.
+- Textos, opciones o vínculos cambian sólo si siguen idénticos a una versión anterior
+  publicada; lo editado a mano se respeta.
+- Si el resultado pasaría de 64 campos no se cambia nada.
+- Las respuestas ya guardadas conservan su versión: al corregirlas no aparecen los campos
+  nuevos.

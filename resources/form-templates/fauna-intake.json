@@ -364,5 +364,5 @@
     }
   ],
   "createMaterial": true,
-  "thankYou": "Ingreso guardado y vinculado al inventario como colección Fauna. No se mezcla con material fragmentario. Las casillas anatómicas y taxonómicas del Anexo 6 siguen pendientes de completar a mano."
+  "thankYou": "Ingreso guardado y vinculado al inventario como colección Fauna. No se mezcla con material fragmentario. Revisa las partes anatómicas y la clase; la hoja «MNCR - Por revisar» del Excel lista lo pendiente."
 }
