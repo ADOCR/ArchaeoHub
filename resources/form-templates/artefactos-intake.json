@@ -343,5 +343,5 @@
     }
   ],
   "createMaterial": true,
-  "thankYou": "Ingreso guardado y vinculado al inventario como colección Artefactos. Las casillas de material del Anexo 4 siguen pendientes de completar a mano en el formulario oficial."
+  "thankYou": "Ingreso guardado y vinculado al inventario como colección Artefactos. Revisa que la naturaleza del artefacto quede marcada; la hoja «MNCR - Por revisar» del Excel lista lo pendiente."
 }

@@ -69,6 +69,11 @@ ColumnLayout {
         let schema=inventory.builtInTemplate(slug)
         if(schema.slug)inventory.executeForm("forms.save",{schema:schema})
     }
+    // Ficha incluida que cambió desde que se guardó en este inventario. Nada cambia sin pedirlo.
+    readonly property var includedForm: selectedForm.slug?inventory.builtInTemplate(selectedForm.slug):({})
+    readonly property bool hasNewFields: (includedForm.fields||[]).some(f=>!(selectedForm.fields||[]).some(s=>s.id===f.id||(!!f.mapping&&s.mapping===f.mapping)))
+    property var upgradeInfo: ({added: [], updated: [], skipped: [], blocked: ""})
+    function upgradeForm(apply) { inventory.executeForm("forms.upgrade",{form:selectedForm.id,revision:selectedForm.revision,schema:includedForm,apply:apply}) }
     function value(key, fallback) { return answers[key] === undefined ? fallback : answers[key] }
     function answer(key, value) { let copy=Object.assign({},answers);copy[key]=value;answers=copy }
     function fieldVisible(field, depth) {
@@ -154,6 +159,10 @@ ColumnLayout {
                 ActionButton { text: qsTr("Respaldar inventario…"); enabled: !inventory.busy; onClicked: root.exportTo("forms.backup",{},[qsTr("Inventario con fichas y adjuntos (*.ahinv)")],"ahinv") }
             }
             Label { visible: !!root.selectedForm.id; text: qsTr("Identificador: %1 · Versión %2 · %3").arg(root.selectedForm.slug||"").arg(root.selectedForm.revision||1).arg(root.selectedForm.archived?qsTr("Archivado"):root.selectedForm.createMaterial?qsTr("Crea un material al guardar"):qsTr("Ficha independiente")); color: Theme.muted; wrapMode: Text.Wrap; Layout.fillWidth: true; font.pixelSize: Theme.caption }
+            Flow { visible: (root.hasNewFields||!!root.selectedForm.outdated)&&!root.editingResponse; Layout.fillWidth: true; spacing: 8
+                Label { text: qsTr("La versión incluida de esta ficha tiene cambios que la tuya no tiene."); color: Theme.accent; height: Theme.controlHeight; verticalAlignment: Text.AlignVCenter }
+                ActionButton { text: qsTr("Ver cambios de la ficha…"); enabled: !inventory.busy; onClicked: root.upgradeForm(false) }
+            }
             Label { visible: !!root.selectedForm.archived; text: qsTr("Esta ficha está archivada. Pulsa Reactivar para volver a ingresar con ella."); color: Theme.error; wrapMode: Text.Wrap; Layout.fillWidth: true }
             ScrollView { Layout.fillWidth: true; Layout.fillHeight: true; clip: true; contentWidth: availableWidth
                 ColumnLayout { width: parent.width; spacing: 12
@@ -274,6 +283,7 @@ ColumnLayout {
             if(inventory.operation==="labels.sheet"){root.labelWarnings=result.labelWarnings||[];root.labelFile=result.output||"";labelDone.open()}
             if(result.submission){root.savedLabels=result.submission.labels||{};root.editingResponse=null;root.resetAnswers();root.responses={rows:[]}}
             if(result.responses)root.responses=result.responses
+            if(result.upgrade){if(result.upgrade.applied)upgradeDialog.close();else{root.upgradeInfo=result.upgrade;upgradeDialog.open()}}
             if(result.selection){if(root.selection.id!==result.selection.id)root.qrPreview="";root.selection=result.selection}
             if(result.qrPreviewUrl)root.qrPreview=result.qrPreviewUrl
             if(inventory.operation==="labels.resolve")previewTimer.restart()
@@ -333,6 +343,25 @@ ColumnLayout {
                 RadioButton { id: handMode; visible: labelDialog.style==="bag"; checked: true; text: qsTr("Tarjeta en blanco para escribir con marcador indeleble (lo que indica el MNCR)") }
                 RadioButton { visible: labelDialog.style==="bag"; text: qsTr("Tarjeta ya impresa (el MNCR no la recomienda: puede borrarse)") }
             }
+        }
+    }
+    Dialog { id: upgradeDialog; objectName: "inventoryUpgradeDialog"; title: qsTr("Actualizar esta ficha"); modal: true; anchors.centerIn: Overlay.overlay; width: Math.min(640,root.width); height: Math.min(560,root.height)
+        contentItem: ScrollView { id: upgradeScroll; clip: true; contentWidth: availableWidth
+            ColumnLayout { width: upgradeScroll.availableWidth; spacing: 8
+                Label { text: qsTr("Se pone al día la ficha de este inventario. Tus campos y lo ya ingresado no se borran. Las respuestas anteriores se siguen corrigiendo con la versión con que se llenaron."); color: Theme.body; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                Label { visible: !!root.upgradeInfo.blocked; text: root.upgradeInfo.blocked||""; color: Theme.error; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                Repeater { model: [{title: qsTr("Campos que se agregan"), rows: root.upgradeInfo.added}, {title: qsTr("Textos u opciones que se ponen al día"), rows: root.upgradeInfo.updated}, {title: qsTr("No se pueden agregar"), rows: root.upgradeInfo.skipped}]
+                    delegate: ColumnLayout { required property var modelData; visible: (modelData.rows||[]).length>0; Layout.fillWidth: true; spacing: 2
+                        Label { text: modelData.title+" ("+(modelData.rows||[]).length+")"; color: Theme.ink; font.weight: Font.DemiBold; Layout.fillWidth: true }
+                        Label { text: (modelData.rows||[]).join("\n"); textFormat: Text.PlainText; color: Theme.body; wrapMode: Text.Wrap; Layout.fillWidth: true; font.pixelSize: Theme.caption }
+                    }
+                }
+            }
+        }
+        footer: RowLayout { spacing: 8
+            Item { Layout.fillWidth: true }
+            ActionButton { text: qsTr("Cancelar"); onClicked: upgradeDialog.close(); Layout.bottomMargin: 10 }
+            ActionButton { text: qsTr("Actualizar ficha"); variant: "primary"; enabled: !inventory.busy&&!root.upgradeInfo.blocked&&((root.upgradeInfo.added||[]).length>0||(root.upgradeInfo.updated||[]).length>0); onClicked: root.upgradeForm(true); Layout.rightMargin: 10; Layout.bottomMargin: 10 }
         }
     }
     Dialog { id: responseDialog; title: qsTr("Respuesta conservada"); modal: true; anchors.centerIn: Overlay.overlay; width: Math.min(650,root.width); height: Math.min(560,root.height); standardButtons: Dialog.Close

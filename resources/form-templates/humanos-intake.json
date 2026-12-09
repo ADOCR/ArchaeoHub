@@ -324,5 +324,5 @@
     }
   ],
   "createMaterial": true,
-  "thankYou": "Ingreso guardado y vinculado al inventario como colección Restos óseos humanos. No se mezcla con material fragmentario. Las casillas anatómicas del Anexo 5 siguen pendientes de completar a mano por personal especializado."
+  "thankYou": "Ingreso guardado y vinculado al inventario como colección Restos óseos humanos. No se mezcla con material fragmentario. Las partes anatómicas las marca personal especializado; la hoja «MNCR - Por revisar» del Excel lista lo pendiente."
 }
