@@ -1,3 +1,4 @@
 module ArchaeoHubStyle
 Dialog 6.0 Dialog.qml
 Popup 6.0 Popup.qml
+TabButton 6.0 TabButton.qml
