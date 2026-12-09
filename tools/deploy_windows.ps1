@@ -55,8 +55,14 @@ function Copy-QmlModule([string]$RelativePath,[switch]$OnlyRootFiles){
     $source=Join-Path $qmlSource $RelativePath;$target=Join-Path $qmlTarget $RelativePath
     if(-not(Test-Path -LiteralPath $source)){return}
     New-Item -ItemType Directory -Path $target -Force | Out-Null
-    if($OnlyRootFiles){Get-ChildItem -LiteralPath $source -File | ForEach-Object {Copy-Item -LiteralPath $_.FullName -Destination $target -Force}}
-    else{Get-ChildItem -LiteralPath $source | ForEach-Object {Copy-Item -LiteralPath $_.FullName -Destination $target -Recurse -Force}}
+    Get-ChildItem -LiteralPath $source -File -Recurse:(-not $OnlyRootFiles) | ForEach-Object {
+        # El SDK trae cada plugin dos veces: la copia de depuración (xxxd.dll junto a xxx.dll) no se distribuye.
+        if($_.Extension -eq '.pdb'){return}
+        if($_.Extension -eq '.dll' -and $_.BaseName.EndsWith('d') -and (Test-Path -LiteralPath (Join-Path $_.DirectoryName ($_.BaseName.Substring(0,$_.BaseName.Length-1)+'.dll')))){return}
+        $destination=Join-Path $target ([IO.Path]::GetRelativePath($source,$_.FullName))
+        New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
+        Copy-Item -LiteralPath $_.FullName -Destination $destination -Force
+    }
 }
 Copy-QmlModule 'QtQuick' -OnlyRootFiles
 Copy-QmlModule 'QtQuick\Controls' -OnlyRootFiles

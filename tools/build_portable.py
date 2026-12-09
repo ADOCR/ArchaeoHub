@@ -2,9 +2,21 @@
 import argparse
 import hashlib
 from pathlib import Path
+import re
 import stat
 import tempfile
 from zipfile import ZIP_DEFLATED, ZipFile
+
+# Bibliotecas de depuración de Microsoft y Qt: no se pueden o no se deben distribuir.
+DEBUG_LIBRARY = re.compile(r"(?:(?:msvcp|vcruntime|concrt|vccorlib|vcomp)140[a-z0-9_]*d|ucrtbased|qt6\w*d)\.dll")
+
+
+def is_debug_library(path):
+    """Indica si una DLL es de depuración, por su nombre o por tener al lado la versión normal."""
+    name = path.name.lower()
+    if DEBUG_LIBRARY.fullmatch(name):
+        return True
+    return name.endswith("d.dll") and path.with_name(path.name[:-5] + path.suffix).is_file()
 
 
 def main():
@@ -35,6 +47,8 @@ def main():
             or path.name.lower().endswith((".sqlite-wal", ".sqlite-shm"))
         ):
             raise ValueError(f"Archivo de datos o desarrollo en la distribución: {relative}")
+        if is_debug_library(path):
+            raise ValueError(f"Biblioteca de depuración en la distribución: {relative}")
         files.append(path)
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".portable-", dir=output.parent) as directory:
