@@ -38,14 +38,21 @@ ColumnLayout {
     }
     GlassSurface { Layout.fillWidth: true; implicitHeight: toolbar.implicitHeight+20
         Flow { id: toolbar; anchors.fill: parent; anchors.margins: 10; spacing: 8
-            ActionButton { text: qsTr("Nuevo inventario…"); enabled: !inventory.busy; onClicked: createDialog.open() }
-            ActionButton { text: qsTr("Cargar inventario…"); symbol: "folder"; enabled: !inventory.busy; onClicked: openFile.open() }
-            ActionButton { text: qsTr("Importar tabla…"); enabled: inventory.opened&&!inventory.busy; onClicked: sourceFile.open() }
-            ActionButton { text: qsTr("Ingresar material…"); variant: "primary"; enabled: inventory.opened&&!inventory.busy; onClicked: page.openChooser() }
-            ActionButton { text: qsTr("Exportar…"); enabled: inventory.opened&&!inventory.busy; onClicked: exportFile.open() }
-            ActionButton { text: qsTr("Localizar y explorar…"); symbol: "search"; enabled: inventory.opened; onClicked: page.openExplorer("") }
-            ActionButton { text: qsTr("Formularios y QR…"); enabled: inventory.opened&&!inventory.busy; onClicked: page.openForms() }
-            ActionButton { text: qsTr("N.º de artefacto…"); enabled: inventory.opened&&!inventory.busy; onClicked: page.openNumbers() }
+            // Sin inventario sólo se puede crear o cargar uno; con él, lo diario queda a la vista y lo ocasional en el menú.
+            ActionButton { text: qsTr("Nuevo inventario…"); variant: "primary"; visible: !inventory.opened; enabled: !inventory.busy; onClicked: createDialog.open() }
+            ActionButton { text: qsTr("Cargar inventario…"); symbol: "folder"; visible: !inventory.opened; enabled: !inventory.busy; onClicked: openFile.open() }
+            ActionButton { text: qsTr("Ingresar material…"); variant: "primary"; visible: inventory.opened; enabled: !inventory.busy; onClicked: page.openChooser() }
+            ActionButton { text: qsTr("Localizar y explorar…"); symbol: "search"; visible: inventory.opened; onClicked: page.openExplorer("") }
+            ActionButton { text: qsTr("Formularios y QR…"); visible: inventory.opened; enabled: !inventory.busy; onClicked: page.openForms() }
+            ActionButton { text: qsTr("N.º de artefacto…"); visible: inventory.opened; enabled: !inventory.busy; onClicked: page.openNumbers() }
+            ActionButton { objectName: "inventoryFileMenu"; text: qsTr("Inventario ▾"); visible: inventory.opened; enabled: !inventory.busy; onClicked: fileMenu.open()
+                Menu { id: fileMenu; y: parent.height+4; width: 240
+                    MenuItem { text: qsTr("Nuevo inventario…"); onTriggered: createDialog.open() }
+                    MenuItem { text: qsTr("Cargar inventario…"); onTriggered: openFile.open() }
+                    MenuItem { text: qsTr("Importar tabla…"); onTriggered: sourceFile.open() }
+                    MenuItem { text: qsTr("Exportar…"); onTriggered: exportFile.open() }
+                }
+            }
             ActionButton { text: qsTr("Cancelar"); visible: inventory.busy; onClicked: inventory.cancel() }
         }
     }
@@ -60,14 +67,15 @@ ColumnLayout {
         ActionButton { text: qsTr("Buscar"); enabled: !inventory.busy; onClicked: inventory.search(query.text,onlyPending.checked) }
     }
     ListView { Layout.fillWidth: true; Layout.fillHeight: true; clip: true; model: inventory.rows; ScrollBar.vertical: ScrollBar {}
-        delegate: ItemDelegate { required property var modelData; width: ListView.view.width; height: 76
+        delegate: ItemDelegate { id: recordRow; required property var modelData; required property int index; width: ListView.view.width; height: Math.max(76,implicitContentHeight+16)
+            readonly property var card: (inventory.state.cards||[])[index]||({})
             contentItem: ColumnLayout { spacing: 3
                 RowLayout { Layout.fillWidth: true
-                    Label { text: modelData.registro; textFormat: Text.PlainText; color: Theme.ink; font.weight: Font.DemiBold; Layout.fillWidth: true; elide: Text.ElideRight }
+                    Label { text: recordRow.card.title||recordRow.modelData.registro; textFormat: Text.PlainText; color: Theme.ink; font.weight: Font.DemiBold; Layout.fillWidth: true; elide: Text.ElideRight }
                     Label { text: modelData.cantidad_analisis===null||modelData.cantidad_analisis===undefined?qsTr("Excluido"):Number(modelData.cantidad_analisis)===1?qsTr("1 unidad"):qsTr("%1 unidades").arg(modelData.cantidad_analisis); color: Theme.accent; font.pixelSize: Theme.caption }
                 }
-                Label { text: qsTr("Op. %1 · Pozo %2 · Nivel %3 · Caja %4 / Bolsa %5 / Bolsita %6").arg(modelData.operacion||"—").arg(modelData.pozo||"—").arg(modelData.nivel_std||"—").arg(modelData.caja||"—").arg(modelData.bolsa_grande||"—").arg(modelData.bolsita||"—"); textFormat: Text.PlainText; color: Theme.body; font.pixelSize: Theme.caption; Layout.fillWidth: true; elide: Text.ElideRight }
-                Label { text: modelData.cantidad_estado||""; textFormat: Text.PlainText; color: Theme.muted; font.pixelSize: Theme.caption; Layout.fillWidth: true; elide: Text.ElideRight }
+                Label { visible: text.length>0; text: recordRow.card.detail||""; textFormat: Text.PlainText; color: Theme.body; font.pixelSize: Theme.caption; Layout.fillWidth: true; elide: Text.ElideRight }
+                Label { visible: text.length>0; text: recordRow.card.note||""; textFormat: Text.PlainText; color: Theme.muted; font.pixelSize: Theme.caption; Layout.fillWidth: true; elide: Text.ElideRight }
             }
             onClicked: page.showRecord(modelData.registro,modelData)
         }
@@ -91,8 +99,16 @@ ColumnLayout {
     FileDialog { id: newFile; title: qsTr("Guardar nuevo inventario"); fileMode: FileDialog.SaveFile; nameFilters: [qsTr("Inventario ArchaeoHub (*.ahinv)")]; defaultSuffix: "ahinv"; onAccepted: inventory.create(selectedFile,{project:projectName.text,site:siteCode.text}) }
     FileDialog { id: sourceFile; title: qsTr("Revisar fuente normalizada"); nameFilters: [qsTr("Tablas normalizadas (*.json *.xlsx *.csv)")]; onAccepted: inventory.reviewImport(selectedFile) }
     FileDialog { id: exportFile; title: qsTr("Exportar sin reemplazar archivos"); fileMode: FileDialog.SaveFile; nameFilters: [qsTr("Excel (*.xlsx)"),qsTr("CSV (*.csv)")]; defaultSuffix: selectedNameFilter.index===0?"xlsx":"csv"; onAccepted: inventory.exportFile(selectedFile) }
-    Dialog { id: formsDialog; title: qsTr("Formularios y etiquetas del inventario"); modal: true; anchors.centerIn: Overlay.overlay; width: Math.min(1160,page.width); height: Math.min(780,page.height); standardButtons: Dialog.Close
+    Dialog { id: formsDialog; title: qsTr("Formularios y etiquetas del inventario"); modal: true; anchors.centerIn: Overlay.overlay; width: Math.min(1160,page.width); height: Math.min(780,page.height)
         contentItem: InventoryForms { id: formsView; onRecordRequested: (record,row) => page.showRecord(record,row) }
+        // Guardar y Cerrar juntos y siempre a la vista. Guardar no cierra: se ingresan fichas una tras otra.
+        footer: Item { implicitHeight: formsActions.implicitHeight+24
+            RowLayout { id: formsActions; anchors.fill: parent; anchors.margins: 12; spacing: 12
+                Item { Layout.fillWidth: true }
+                ActionButton { text: qsTr("Cerrar"); onClicked: formsDialog.close() }
+                ActionButton { objectName: "inventoryFormSave"; variant: "primary"; visible: formsView.saveShown; enabled: formsView.saveEnabled; text: formsView.saveText; onClicked: formsView.saveAnswers() }
+            }
+        }
     }
     Dialog { id: numbersDialog; title: qsTr("Número de artefacto del sitio"); modal: true; anchors.centerIn: Overlay.overlay; width: Math.min(700,page.width); height: Math.min(720,page.height); standardButtons: Dialog.Close
         contentItem: InventoryNumbers { id: numbersView }

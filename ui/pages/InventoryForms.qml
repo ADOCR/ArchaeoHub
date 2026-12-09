@@ -117,6 +117,10 @@ ColumnLayout {
     }
     readonly property bool selectionBox: selection.kind==="container"&&(selection.containers||[]).length>0&&selection.containers[selection.containers.length-1].kind==="box"
     signal recordRequested(string record, var row)
+    // El botón de guardar vive en el pie del diálogo, junto a Cerrar.
+    readonly property bool saveShown: tabs.currentIndex===0
+    readonly property bool saveEnabled: !!selectedForm.id&&!selectedForm.archived&&!inventory.busy
+    readonly property string saveText: editingResponse?qsTr("Guardar corrección"):qsTr("Guardar respuesta")
     // La lectura pendiente se atiende cuando el explorador ya está visible.
     function showExplorer(code) { tabs.currentIndex=3;if(code)Qt.callLater(()=>explorerView.run("locate",{text:code},{push:true})) }
     function showTab(index) { tabs.currentIndex=index }
@@ -191,7 +195,6 @@ ColumnLayout {
                 }
             }
             Label { visible: root.selectedForm.slug==="ingreso-artefactos-v1"&&!!inventory.state.nextArtifact; text: qsTr("Siguiente número de artefacto de la serie del sitio: %1").arg(inventory.state.nextArtifact||""); color: Theme.accent; wrapMode: Text.Wrap; Layout.fillWidth: true }
-            ActionButton { text: root.editingResponse?qsTr("Guardar corrección"):qsTr("Guardar respuesta"); variant: "primary"; enabled: !!root.selectedForm.id&&!root.selectedForm.archived&&!inventory.busy; onClicked: root.saveAnswers() }
         }
         ColumnLayout {
             RowLayout { Layout.fillWidth: true

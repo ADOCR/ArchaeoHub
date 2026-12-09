@@ -453,6 +453,19 @@ def add(request):
         cancelled(request)
     return snapshot(request)
 
+def row_card(row):
+    """Texto de una fila de la lista. Sólo para mostrar: no se guarda ni se busca."""
+    from inventory_explorer import COLLECTION_NAMES,blank,depth,provenance,row_title
+    collection=row.get('collection_type');kind=COLLECTION_NAMES.get(collection,'')
+    place=' · '.join(x for x in (provenance(row),depth(row)) if x)
+    own='' if blank(row.get('numero_especimen')) and blank(row.get('descripcion_especimen')) else row_title(collection,row)
+    boxes=' / '.join(f'{name} {row[key]}' for name,key in (('Caja','caja'),('Bolsa','bolsa_grande'),('Bolsita','bolsita')) if not blank(row.get(key)))
+    # El identificador generado por el programa no le dice nada a nadie; el de una tabla importada sí.
+    rid=text(row.get('registro'));rid='' if rid.startswith('manual:') else rid
+    return {'title':own or place or kind or 'Sin contexto registrado',
+            'detail':' · '.join(x for x in (kind,place if own else '') if x),
+            'note':' · '.join(x for x in (boxes,rid,text(row.get('cantidad_estado'))) if x)}
+
 def snapshot(request):
     with database(request['database']) as con:
         rows=[json.loads(x[0]) for x in con.execute('SELECT data FROM records ORDER BY rowid')]
@@ -466,6 +479,7 @@ def snapshot(request):
     shown=[r for r in rows if (not query or query in dumps(r).casefold()) and (not pending or not usable(r))]
     page=max(0,int(request.get('page',0)));page_size=100
     return {'database':request['database'],'metadata':metadata,'stats':stats,'containers':containers,'rows':shown[page*page_size:(page+1)*page_size],
+            'cards':[row_card(r) for r in shown[page*page_size:(page+1)*page_size]],
             'filtered':len(shown),'nextArtifact':numbering,'page':page,'pages':max(1,math.ceil(len(shown)/page_size))}
 
 def safe_cell(value):
