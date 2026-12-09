@@ -7,8 +7,8 @@ import stat
 import tempfile
 from zipfile import ZIP_DEFLATED, ZipFile
 
-# Bibliotecas de depuración de Microsoft y Qt: no se pueden o no se deben distribuir.
-DEBUG_LIBRARY = re.compile(r"(?:(?:msvcp|vcruntime|concrt|vccorlib|vcomp)140[a-z0-9_]*d|ucrtbased|qt6\w*d)\.dll")
+# Bibliotecas de depuración de Microsoft y Qt (las de Qt se reconocen por su gemela): no se pueden o no se deben distribuir.
+DEBUG_LIBRARY = re.compile(r"(?:(?:msvcp|vcruntime|concrt|vccorlib|vcomp)140[a-z0-9_]*d|ucrtbased)\.dll")
 
 
 def is_debug_library(path):
