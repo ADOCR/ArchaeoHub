@@ -56,6 +56,11 @@ exportan; un registro importado se corrige en su fuente. Los registros ingresado
 Hub se corrigen con historial. No hay borrado: los traslados y descartes se registran
 en Laboratorio.
 
+Cada fila empieza por el número o la descripción del material; si no tiene, por su contexto
+(sólo las unidades registradas). El identificador de una tabla importada se muestra; el que
+genera el programa queda en el detalle. Con un inventario abierto, Nuevo, Cargar, Importar y
+Exportar están en el botón «Inventario». En las fichas, Guardar está junto a Cerrar y no cierra.
+
 Excel: Resumen, Análisis por operación/pozo/nivel, Inventario completo, Pendientes,
 Procedencia, Proyecto, formularios MNCR y, si hay datos, Laboratorio y Capturas. CSV conserva todos los campos; valores
 complejos se serializan como JSON. Texto con prefijos de fórmula se neutraliza;

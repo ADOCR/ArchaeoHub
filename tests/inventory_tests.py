@@ -25,6 +25,19 @@ class InventoryTests(unittest.TestCase):
  def request(self,op,**kw):return w.dispatch({'database':str(self.db),'op':op,**kw})
  def source(self,rows):
   p=self.root/'source.json';p.write_text(json.dumps({'inventario':rows}),encoding='utf-8');return str(p)
+ def test_row_cards_lead_with_what_people_recognize(self):
+  self.request('add',record={'operacion':'1','cuadro':'3','nivel_std':'2','q_cer':1,'caja':'7'})
+  result=self.request('add',record={'operacion':'1','collection_type':'artefactos','numero_especimen':'12','cantidad_original':1})
+  plain,artifact=result['cards']
+  self.assertEqual(plain['title'],'Op. 1 · Cuadro 3 · Nivel 2');self.assertNotIn('Pozo',plain['title']+plain['detail'])
+  self.assertEqual(plain['detail'],'Fragmentaria');self.assertEqual(plain['note'],'Caja 7 · Cantidad derivada de desglose explícito')
+  self.assertEqual(artifact['title'],'Artefacto 12');self.assertEqual(artifact['detail'],'Artefactos · Op. 1')
+  self.assertNotIn('manual:',json.dumps(result['cards']))
+  # El texto de la fila no entra en el registro guardado ni en la búsqueda.
+  self.assertNotIn('title',result['rows'][0]);self.assertEqual(self.request('open',query='Cuadro 3')['rows'],[])
+ def test_row_card_keeps_imported_identifier(self):
+  card=w.row_card({'registro':'LS-001','cantidad_estado':'Coincide'})
+  self.assertEqual(card['title'],'Sin contexto registrado');self.assertEqual(card['note'],'LS-001 · Coincide')
  def test_mismatch_null_not_zero(self):
   result=self.request('add',record={'operacion':'2','cantidad_original':10,'q_cer':8})
   row=result['rows'][0];self.assertEqual(row['cantidad_original'],10);self.assertEqual(row['diferencia'],-2);self.assertIsNone(row['cantidad_analisis']);self.assertIsNone(row['q_cer']);self.assertEqual(row['desglose_declarado']['q_cer'],8);self.assertEqual(result['stats']['quantity'],0)
