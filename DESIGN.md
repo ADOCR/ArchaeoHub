@@ -301,7 +301,7 @@ Do not use the accent as large section backgrounds.
 - surface-3: #E8EBEE
 - ink: #15171A
 - body: #3F444B
-- muted: #747B84
+- muted: #686E76
 - disabled: #A3A8AE
 - hairline: rgba(20, 24, 28, 0.10)
 - hairline-strong: rgba(20, 24, 28, 0.18)
@@ -326,9 +326,12 @@ Avoid absolute black.
 
 Use semantic colors only for meaning.
 
-- success: #2E9B66
-- warning: #B97812
-- error: #C94A4A
+- success: #2E9B66 dark, #257C51 light
+- warning: #B97812 dark, #98630F light
+- error: #D16464 dark, #C53E3E light
+- control border (checkboxes, lists, sliders): #6B747E dark, #858C94 light
+
+Text colors keep at least 4.5:1 against every surface; control borders at least 3:1.
 - info: #3D7FC4
 
 Each semantic color should have a low-opacity soft background variant for badges and inline notices.

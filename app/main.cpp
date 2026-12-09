@@ -42,6 +42,7 @@
 #include <QEventLoop>
 #include <QElapsedTimer>
 #include <QTranslator>
+#include <QLibraryInfo>
 #include <QFontDatabase>
 #include <QIcon>
 #include <QMutex>
@@ -174,6 +175,8 @@ int main(int argc,char **argv){
         QObject::connect(&hub,&Hub::changed,&app,[&hub]{QMutexLocker lock(&warningMutex);warningRoute=hub.route();});
         if(parser.isSet("theme"))settings.setTheme(parser.value("theme"));
         QTranslator translator;if(QLocale().language()==QLocale::English&&translator.load(":/translations/workbench_en.qm"))app.installTranslator(&translator);
+        // Los botones estándar de Qt (Cerrar, Cancelar…) salían en inglés: el archivo se distribuía sin cargarse.
+        QTranslator qtSpanish;if(QLocale().language()!=QLocale::English&&(qtSpanish.load("qtbase_es",QCoreApplication::applicationDirPath()+"/translations")||qtSpanish.load("qtbase_es",QLibraryInfo::path(QLibraryInfo::TranslationsPath))))app.installTranslator(&qtSpanish);
         if(parser.isSet("configure-tool")||parser.isSet("self-check")||parser.isSet("launch-tool")||parser.isSet("create-project")){
             volumes.refresh();QEventLoop wait;QTimer timeout;timeout.setSingleShot(true);
             QObject::connect(&volumes,&Volumes::changed,&wait,[&]{if(!volumes.refreshing())wait.quit();});
