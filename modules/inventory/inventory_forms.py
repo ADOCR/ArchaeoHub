@@ -504,7 +504,11 @@ def export_responses(con, values, request):
 
 
 def workspace(con, values):
+    from inventory_upgrade import outdated
+    # La marca va sólo en la vista: no se guarda en la plantilla ni en las respuestas.
     forms = [template(con, r[0]) for r in con.execute('SELECT id FROM form_templates ORDER BY title')]
+    for form in forms:
+        form['outdated'] = outdated(form)
     query = limited(values.get('labelQuery', ''), 'Búsqueda de etiquetas', 200).casefold()
     labels = []; matched = 0; page = max(0, int(values.get('labelPage', 0)))
     for identifier, kind, target in con.execute('SELECT id,kind,target FROM inventory_labels ORDER BY kind,target'):

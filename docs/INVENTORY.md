@@ -170,8 +170,8 @@ Analista, Nombre del monumento y la revisión por el MNCR.
 
 ## Actualizar una ficha guardada
 
-Cuando una ficha incluida gana campos, la copia guardada en un inventario muestra el aviso
-«Ver campos nuevos…». La vista previa lista lo que se agrega, lo que se pone al día y lo
+Cuando una ficha incluida cambia, la copia guardada en un inventario muestra un aviso con el
+botón «Ver cambios de la ficha…». La vista previa lista lo que se agrega, lo que se pone al día y lo
 que no cabe; sólo «Actualizar ficha» escribe, y sube la versión de la plantilla
 (`inventory_upgrade.py`, operación `forms.upgrade`).
 

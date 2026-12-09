@@ -24,6 +24,13 @@ OLD_THANKS = {
 }
 
 
+def outdated(form):
+    """Si la ficha conserva algún texto o lista de una versión publicada antes."""
+    return (form.get('thankYou') == OLD_THANKS.get(form.get('slug'), object())
+            or any(f['label'] == OLD_LABELS.get(f['id']) or ('options' in f and f['options'] == OLD_OPTIONS.get(f['id']))
+                   for f in form['fields']))
+
+
 def merge(stored, included):
     """Devuelve (ficha resultante, informe). Ambas fichas ya vienen validadas."""
     fields = [dict(field) for field in stored['fields']]

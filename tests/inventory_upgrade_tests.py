@@ -87,6 +87,24 @@ class UpgradeContracts(unittest.TestCase):
                 self.upgrade(form, name)
                 self.assertEqual(self.current(form['slug'])['fields'], forms.validate_schema(included(name))['fields'])
 
+    def test_only_stale_messages_still_show_the_notice(self):
+        # La 0.7.1 instalada el 8-12-2026 ya tenía los campos, pero tres mensajes anticuados.
+        for name in ('artefactos', 'fauna', 'humanos'):
+            with self.subTest(name):
+                form = self.stored({**included(name), 'thankYou': inventory_upgrade.OLD_THANKS[included(name)['slug']]})
+                self.assertTrue(self.current(form['slug'])['outdated'])
+                preview = self.upgrade(form, name, apply=False)
+                self.assertEqual((preview['added'], preview['updated']), ([], ['Mensaje al guardar']))
+                self.upgrade(form, name)
+                self.assertFalse(self.current(form['slug'])['outdated'])
+
+    def test_current_and_own_forms_show_no_notice(self):
+        for name in NAMES:
+            with self.subTest(name):
+                self.assertFalse(self.current(self.stored(included(name))['slug'])['outdated'])
+        own = self.stored({'title': 'Propia', 'slug': 'propia', 'fields': [{'id': 'a', 'type': 'text', 'label': 'a', 'required': False}]})
+        self.assertFalse(self.current(own['slug'])['outdated'])
+
     def test_own_edits_stay_and_old_answers_are_kept(self):
         schema = earlier('humanos')
         schema['fields'].insert(3, {'id': 'mi_nota', 'type': 'text', 'label': 'Mi nota', 'required': False})
