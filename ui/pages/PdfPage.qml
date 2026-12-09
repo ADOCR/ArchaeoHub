@@ -41,7 +41,10 @@ ColumnLayout {
     readonly property string blocker: {
         if(pdfWorkspace.busy)return qsTr("Espera a que termine la tarea en curso.")
         const index=operation.currentIndex
-        if(index===0){ if(selectedIds.length<2)return qsTr("Marca con la casilla 2 o más PDF en la lista; se unen en el orden en que los marcas.") }
+        if(index===0){
+            if(selectedIds.length<2)return qsTr("Marca con la casilla 2 o más PDF en la lista; se unen en el orden en que los marcas.")
+            if(selectedIds.some(id=>{const row=pdfWorkspace.documents.find(v=>v.id===id);return !row||row.isPdf!==true||row.state!=="available"||row.expired}))return qsTr("Sólo se pueden unir PDF disponibles. Quita la marca a los demás; los de Office conviértelos primero con «Office a PDF».")
+        }
         else{
             if(selectedId.length===0)return qsTr("Elige un documento en la lista.")
             if(selectedDocument.state!=="available"||selectedDocument.expired)return qsTr("Ese documento ya no está disponible. Elige otro.")
