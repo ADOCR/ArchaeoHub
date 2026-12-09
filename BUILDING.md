@@ -183,6 +183,9 @@ Con PowerShell 7, Qt SDK, Python de desarrollo y motores ya preparados:
 python tools/build_installer.py --payload dist/ArchaeoHub-0.7.1 --nsis <makensis.exe> --icon resources/app.ico --output dist/ArchaeoHub-0.7.1-Setup-x64.exe
 ```
 
+El paquete no incluye bibliotecas de depuración de Qt ni de Visual C++;
+`build_portable.py` rechaza la distribución si aparecen.
+
 Usa staging nuevo y verifica los módulos con un PATH mínimo antes de empaquetar.
 Los scripts de deployment buscan la carpeta `build`; con un generador multi-config
 debes preparar los ejecutables de Release en la estructura esperada. La referencia
