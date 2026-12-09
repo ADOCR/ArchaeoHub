@@ -48,10 +48,13 @@ hay instalación automática de dependencias al abrir la aplicación.
 Cada operación deja sus resultados en el almacén local indicado en pantalla.
 El primer resultado queda seleccionado y abre una vista previa cuando es PDF.
 **Abrir PDF** utiliza el visor asociado del sistema; **Mostrar en carpeta** abre
-su directorio. Antes de abrir un documento administrado se verifican su hash,
-disponibilidad y caducidad. La ruta completa de la vista previa es seleccionable.
+su carpeta. Antes de abrir un documento administrado se verifican su hash,
+disponibilidad y caducidad. La ruta completa aparece en **Opciones avanzadas**.
 
-**Exportar copia…** permite elegir una carpeta externa. Al terminar aparece
+El botón principal lleva el nombre de la tarea; si está apagado, encima se explica qué
+falta. **Más** reúne la carpeta de copias, el respaldo, la restauración y el historial.
+
+**Guardar una copia…** permite elegir una carpeta externa. Al terminar aparece
 **Última copia exportada**, con la ruta completa, **Abrir copia exportada** y
 **Mostrar carpeta de exportación**. Este acceso se conserva al reiniciar
 la aplicación, actualizar el listado o ver otra página. Si la copia se
@@ -151,7 +154,7 @@ de invitación, consentimientos, PDF, copias de seguridad o bases del usuario.
 
 ## Exportación, caducidad, borrado y respaldo
 
-**Exportar copia** escribe un archivo de nombre único fuera del almacén, sin
+**Guardar una copia** escribe un archivo de nombre único fuera del almacén, sin
 sobrescribir uno existente; comprueba su hash y registra el resultado.
 
 La caducidad bloquea procesamiento, vista previa y exportación desde el almacén.
@@ -159,7 +162,7 @@ Puedes eliminar la copia caducada o conservarla para respaldo. No hay borrado
 silencioso ni revocación de copias ya exportadas. Las sesiones de consentimiento
 conservan su vencimiento original aunque se amplíe el del documento.
 
-**Eliminar copia administrada** pide confirmación, retira sus bytes y conserva
+**Borrar esta copia** pide confirmación, retira sus bytes y conserva
 metadatos, hash y eventos. Nunca retira el archivo externo. Tampoco borra copias
 previas o resultados derivados: selecciona cada archivo que deba retirarse.
 

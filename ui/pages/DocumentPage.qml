@@ -10,7 +10,7 @@ ColumnLayout {
         Symbol { name: "document"; tint: Theme.accent; Layout.preferredWidth: 28; Layout.preferredHeight: 28 }
         ColumnLayout { Layout.fillWidth: true; spacing: 4
             Label { text: qsTr("Gestión documental"); color: Theme.ink; font.pixelSize: Theme.h1; font.weight: Font.DemiBold }
-            Label { text: qsTr("Resumen local · biblioteca Markdown · conexiones para Obsidian"); color: Theme.muted; font.pixelSize: Theme.caption; Layout.fillWidth: true; wrapMode: Text.Wrap }
+            Label { text: qsTr("Resume, convierte y arregla documentos sin sacarlos de tu equipo"); color: Theme.muted; font.pixelSize: Theme.caption; Layout.fillWidth: true; wrapMode: Text.Wrap }
         }
         IconButton { symbol: "star"; hint: qsTr("Favorito"); onClicked: hub.toggleFavorite("workbench.document-summary") }
     }
