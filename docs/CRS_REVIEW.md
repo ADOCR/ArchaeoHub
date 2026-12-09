@@ -3,13 +3,13 @@
 ## Catálogo ampliado — incremento 0.5.3
 
 La selección dispone de ocho grupos curados y de exploración paginada de la base
-EPSG completa. Los ocho grupos reúnen **201 CRS distintos**. Los grupos son accesos a definiciones existentes, no fórmulas ni
+EPSG completa. Los ocho grupos reúnen **202 CRS distintos**. Los grupos son accesos a definiciones existentes, no fórmulas ni
 realizaciones de datum creadas por el Hub. Los grupos pueden compartir códigos.
 
 | Grupo | Definiciones | Contenido |
 |---|---:|---|
 | Recomendados | 25 | Costa Rica, WGS84, principales datums americanos y Mercator |
-| Costa Rica | 12 | CR05, CR-SIRGAS, CRTM05, UTM 16N/17N y Ocotepeque geográfico/Lambert |
+| Costa Rica | 13 | CR05, CR-SIRGAS (épocas 2014.59 y 2019.24; esta última sólo geográfica), CRTM05, UTM 16N/17N y Ocotepeque geográfico/Lambert |
 | Centroamérica | 21 | Guatemala Norte/Sur, El Salvador, Nicaragua Norte/Sur, Panamá, NAD27/UTM y referencias regionales |
 | Sudamérica | 46 | SIRGAS 2000 geográfico/UTM, MAGNA-SIRGAS, POSGAR 2007 y PSAD56 geográfico/UTM |
 | Geográficos | 15 | Longitud/latitud en datums verificados, incluidos NAD27, NAD83, SAD69 y ETRS89 |
@@ -25,7 +25,8 @@ códigos con proyecciones del mismo datum. La base revisada se puede contrastar 
 los SQL oficiales de [CRS geográficos](https://raw.githubusercontent.com/OSGeo/PROJ/9.8.1/data/sql/geodetic_crs.sql)
 y [proyectados](https://raw.githubusercontent.com/OSGeo/PROJ/9.8.1/data/sql/projected_crs.sql).
 
-«Toda la base EPSG» permite explorar/buscar por nombre o código con páginas de
+«Toda la base EPSG» permite explorar/buscar por nombre, código o área de uso (en inglés,
+sin distinguir tildes; las palabras con cifras no se buscan en el área) con páginas de
 100 resultados y sin duplicar un código que tenga varias áreas de uso en la base.
 El filtrado inicial excluye retirados, no terrestres y tipos no 2D;
 al seleccionar se verifican además los ejes, unidades y datum dinámico. Que un CRS
@@ -33,6 +34,10 @@ figure en la base no garantiza que toda transformación desde/hacia él esté di
 sin conexión. Se mantienen `ALLOW_BALLPARK=NO`, `ONLY_BEST=YES`, áreas de uso y
 procedencia. No se añaden descargas de rejillas ni se rebaja la precisión exigida.
 CRTM90 y transformaciones verticales/dinámicas siguen fuera del alcance.
+
+CR-SIRGAS 2019.24 (EPSG:11043) convierte con CR05, CR-SIRGAS 2014.59 y CRTM05. **No hay
+operación disponible sin conexión desde o hacia WGS84** (4326, WGS84/UTM, Web Mercator):
+el programa lo rechaza en vez de aproximar. La base no declara la precisión de esas operaciones.
 
 `tools/verify_crs_catalog.py` valida los metadatos de todos los accesos curados,
 meridianos centrales/unidades de las 120 zonas WGS84/UTM, nueve pares regionales

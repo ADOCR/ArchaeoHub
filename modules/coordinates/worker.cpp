@@ -13,6 +13,7 @@
 #include <QCryptographicHash>
 #include <QSet>
 #include <QDateTime>
+#include <algorithm>
 #include <memory>
 #include <functional>
 #include <stdexcept>
@@ -110,6 +111,11 @@ public:
             {"area",string(area)},{"bbox",QJsonArray{west,south,east,north}},
             {"wkt",string(a.proj_as_wkt(context.get(),object.get(),PJ_WKT2_2019,nullptr))}};
     }
+    // Quita tildes para que «Panamá» o «Perú» encuentren los nombres ingleses de la base EPSG.
+    static QString plain(const QString &value){
+        QString result;for(const QChar c:value.normalized(QString::NormalizationForm_D))if(c.category()!=QChar::Mark_NonSpacing)result+=c;
+        return result;
+    }
     QJsonObject search(QString query,QString group,int offset){
         if(query.size()>160){throw Failure("input.query");}query=query.trimmed();int count=0;
         if(group.isEmpty())group=query.isEmpty()?"recommended":"all";
@@ -117,11 +123,15 @@ public:
         if(offset<0||offset>100000)throw Failure("input.crs_offset");
         auto list=a.proj_get_crs_info_list_from_database(context.get(),"EPSG",nullptr,&count);if(!list)throw Failure("engine.database");
         const auto cleanup=std::unique_ptr<PROJ_CRS_INFO*,std::function<void(PROJ_CRS_INFO**)>>(list,[this](PROJ_CRS_INFO **p){a.proj_crs_info_list_destroy(p);});
-        const auto selected=crsGroups().value(group);
+        const auto selected=crsGroups().value(group);const auto tokens=plain(query).split(' ',Qt::SkipEmptyParts);
         QJsonArray rows;int total=0;QSet<QString> seen;
         for(int i=0;i<count;++i){const auto &c=*list[i];if(c.deprecated||(c.type!=PJ_TYPE_GEOGRAPHIC_2D_CRS&&c.type!=PJ_TYPE_PROJECTED_CRS)||string(c.celestial_body_name)!="Earth")continue;
             const auto code=string(c.code),name=string(c.name);bool match=group=="all"||selected.contains(code);
-            if(!query.isEmpty())for(const auto &token:query.split(' ',Qt::SkipEmptyParts))if(!name.contains(token,Qt::CaseInsensitive)&&!("EPSG:"+code).contains(token,Qt::CaseInsensitive))match=false;
+            // Cada palabra debe estar en el nombre, el código o el área de uso. Los números no se buscan en
+            // el área: sus límites en grados llenarían de coincidencias falsas la búsqueda de un código o zona.
+            if(match&&!tokens.isEmpty()){const auto label=plain(name),area=plain(string(c.area_name));
+                for(const auto &token:tokens){const bool word=std::none_of(token.begin(),token.end(),[](QChar ch){return ch.isDigit();});
+                    if(!label.contains(token,Qt::CaseInsensitive)&&!("EPSG:"+code).contains(token,Qt::CaseInsensitive)&&!(word&&area.contains(token,Qt::CaseInsensitive))){match=false;break;}}}
             if(!match||seen.contains(code)){continue;}seen.insert(code);++total;if(total<=offset||rows.size()>=100)continue;
             rows.append(QJsonObject{{"code","EPSG:"+code},{"name",name},{"geographic",c.type==PJ_TYPE_GEOGRAPHIC_2D_CRS},{"area",string(c.area_name)}});
         }return {{"type","result"},{"ok",true},{"op","search"},{"matches",rows},{"total",total},{"offset",offset},{"limit",100},{"group",group},{"engine",version()}};

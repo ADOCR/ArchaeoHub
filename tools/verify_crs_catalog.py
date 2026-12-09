@@ -31,7 +31,7 @@ def xy(reply):
     check('No ballpark operation',all(not op['ballpark'] for op in reply['operations']))
     return row['resultX'],row['resultY']
 groups={};codes=set()
-for group,minimum in (('recommended',25),('costa-rica',12),('central-america',21),('south-america',46),('geographic',15),('utm-north',60),('utm-south',60),('world',10)):
+for group,minimum in (('recommended',25),('costa-rica',13),('central-america',21),('south-america',46),('geographic',15),('utm-north',60),('utm-south',60),('world',10)):
     reply=rpc('search',query='',group=group);assert reply['ok'],reply
     members=[x['code'] for x in reply['matches']];check('Group '+group,len(members)==minimum and reply['total']==minimum and len(set(members))==minimum)
     groups[group]=members;codes.update(members)
@@ -42,6 +42,13 @@ for code in sorted(codes):
     check('Axes '+code,[x['direction'] for x in info['axes']]==['east','north'])
     definitions[code]={k:info[k] for k in ('name','datum','ellipsoid','geographic','xUnit','yUnit','area','bbox','officialAxes','axes')}
 check('Ocotepeque geographic visible','EPSG:5451' in groups['costa-rica'])
+check('CR-SIRGAS 2019.24 visible','EPSG:11043' in groups['costa-rica'])
+inside={'x':'-84.08','y':'9.93'}
+for source,target in ((5365,11043),(8907,11043),(11043,8908),(11043,5367)):
+    xy(rpc('convert',source=f'EPSG:{source}',target=f'EPSG:{target}',rows=[inside]));checks.append(f'CR-SIRGAS 2019.24 {source} to {target}')
+# PROJ no tiene operación fiable entre WGS84 y la época 2019.24: debe rechazarse, no aproximarse.
+refused=rpc('convert',source='EPSG:4326',target='EPSG:11043',rows=[inside])
+check('CR-SIRGAS 2019.24 from WGS84 stays refused',not refused['ok'] and refused['code']=='operation.unavailable')
 check('POSGAR is 2D','EPSG:5340' in groups['south-america'] and 'EPSG:5342' not in codes)
 check('All northern WGS84 UTM zones',set(groups['utm-north'])=={f'EPSG:{32600+i}' for i in range(1,61)})
 check('All southern WGS84 UTM zones',set(groups['utm-south'])=={f'EPSG:{32700+i}' for i in range(1,61)})
@@ -64,6 +71,11 @@ first=rpc('search',query='',group='all');second=rpc('search',query='',group='all
 check('Browse all EPSG and page without overlap',first['ok'] and second['ok'] and first['total']>200 and second['offset']==100 and len(second['matches'])==100 and not ({x['code'] for x in first['matches']}&{x['code'] for x in second['matches']}))
 query1=rpc('search',query='UTM',group='all');query2=rpc('search',query='UTM',group='all',offset=100)
 check('Search paging',query1['total']==query2['total'] and len(query2['matches'])==100 and not ({x['code'] for x in query1['matches']}&{x['code'] for x in query2['matches']}))
+def found(text):return {x['code'] for x in rpc('search',query=text,group='all')['matches']}
+check('Search by country uses the area of use',{'EPSG:5367','EPSG:8908','EPSG:5456'}<=found('Costa Rica'))
+check('Search ignores accents','EPSG:5469' in found('Panamá'))
+check('Name search stays exact',found('CRTM05')=={'EPSG:5367','EPSG:8908'})
+check('Code search ignores area limits',found('5367')=={'EPSG:5367'})
 exact=rpc('search',query='EPSG:32719');check('Legacy global search preserved',any(x['code']=='EPSG:32719' for x in exact['matches']))
 empty=rpc('search',query='No-such-coordinate-system',group='all');check('Empty search safe',empty['ok'] and empty['matches']==[] and empty['total']==0)
 for extra in ({'group':'unknown'},{'group':None},{'offset':-1},{'offset':1.5},{'offset':True},{'offset':100001}):
