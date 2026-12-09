@@ -462,9 +462,10 @@ def row_card(row):
     boxes=' / '.join(f'{name} {row[key]}' for name,key in (('Caja','caja'),('Bolsa','bolsa_grande'),('Bolsita','bolsita')) if not blank(row.get(key)))
     # El identificador generado por el programa no le dice nada a nadie; el de una tabla importada sí.
     rid=text(row.get('registro'));rid='' if rid.startswith('manual:') else rid
-    return {'title':own or place or kind or 'Sin contexto registrado',
+    title=own or place or rid or kind or 'Sin contexto registrado'
+    return {'title':title,
             'detail':' · '.join(x for x in (kind,place if own else '') if x),
-            'note':' · '.join(x for x in (boxes,rid,text(row.get('cantidad_estado'))) if x)}
+            'note':' · '.join(x for x in (boxes,'' if rid==title else rid,text(row.get('cantidad_estado'))) if x)}
 
 def snapshot(request):
     with database(request['database']) as con:
